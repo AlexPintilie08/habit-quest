@@ -8,14 +8,14 @@ struct RandarePersonaj: View {
     var stare: StarePersonaj = .idle
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var geometriaEstePregatita = false
+
+    private var animatiaIdleEstePermisa: Bool {
+        animatiePermisa && geometriaEstePregatita
+    }
 
     var body: some View {
         straturi
-            .phaseAnimator([false, true]) { continut, faza in
-                continut.offset(y: animatiePermisa && faza ? -1.5 : 0)
-            } animation: { _ in
-                animatiePermisa ? .easeInOut(duration: 2.4) : nil
-            }
             .animation(
                 reduceMotion ? nil : .easeInOut(duration: 0.22),
                 value: incadrare
@@ -31,6 +31,17 @@ struct RandarePersonaj: View {
                     }
                 }
             }
+            .onAppear {
+                actualizeazaGeometria(geometrie.size)
+            }
+            .onChange(of: geometrie.size) { _, dimensiune in
+                actualizeazaGeometria(dimensiune)
+            }
+            .phaseAnimator([false, true]) { continut, faza in
+                continut.offset(y: animatiaIdleEstePermisa && faza ? -1.5 : 0)
+            } animation: { _ in
+                animatiaIdleEstePermisa ? .easeInOut(duration: 2.4) : nil
+            }
             .frame(width: geometrie.size.width, height: geometrie.size.height)
             .scaleEffect(incadrare == .fata ? 2.1 : 1, anchor: .center)
             .offset(y: incadrare == .fata ? geometrie.size.height * 0.74 : 0)
@@ -40,6 +51,19 @@ struct RandarePersonaj: View {
         .compositingGroup()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Personajul \(personaj.nume)")
+    }
+
+    private func actualizeazaGeometria(_ dimensiune: CGSize) {
+        let estePregatita = dimensiune.width > 0 && dimensiune.height > 0
+
+        guard geometriaEstePregatita != estePregatita else { return }
+
+        var tranzactie = Transaction(animation: nil)
+        tranzactie.disablesAnimations = true
+
+        withTransaction(tranzactie) {
+            geometriaEstePregatita = estePregatita
+        }
     }
 
     private var straturiRandate: [StratRandat] {
