@@ -58,7 +58,7 @@ struct EcranPersonaj: View {
             .background(CuloriHabitQuest.fundalPrincipal)
             .navigationTitle("Character")
             .navigationBarTitleDisplayMode(.inline)
-            .fullScreenCover(isPresented: $afiseazaAspect) {
+            .sheet(isPresented: $afiseazaAspect) {
                 PanouAspectPersonaj(
                     personaj: $personaj,
                     animatiePermisa: animatiaEstePermisa

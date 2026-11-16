@@ -17,13 +17,13 @@ enum CategoriaPersonalizare: String, CaseIterable, Identifiable {
         switch self {
         case .corp: "Corp"
         case .piele: "Piele"
-        case .fata: "Fata"
-        case .par: "Par"
+        case .fata: "Față"
+        case .par: "Păr"
         case .ochi: "Ochi"
-        case .sprancene: "Sprancene"
-        case .barba: "Barba"
+        case .sprancene: "Sprâncene"
+        case .barba: "Barbă"
         case .detalii: "Detalii"
-        case .culoriEchipament: "Culori echipament"
+        case .culoriEchipament: "Culorile echipamentului"
         }
     }
 
@@ -55,9 +55,9 @@ enum StarePersonalizare {
 
     var titlu: String {
         switch self {
-        case .functionala: "Functionala"
-        case .pregatitaPentruViitor: "Pregatita pentru viitor"
-        case .indisponibila: "Inca indisponibila"
+        case .functionala: "Funcțională"
+        case .pregatitaPentruViitor: "În pregătire"
+        case .indisponibila: "Indisponibilă acum"
         }
     }
 
@@ -101,10 +101,10 @@ enum FamilieCuloarePar: String, CaseIterable, Identifiable {
         switch self {
         case .naturale: "Naturale"
         case .blond: "Blond"
-        case .saten: "Saten"
+        case .saten: "Șaten"
         case .brunet: "Brunet"
-        case .roscat: "Roscat"
-        case .griAlb: "Gri si alb"
+        case .roscat: "Roșcat"
+        case .griAlb: "Gri și alb"
         case .fantasy: "Fantasy"
         }
     }
@@ -135,7 +135,7 @@ enum FamilieCuloareEchipament: String, CaseIterable, Identifiable {
     var titlu: String {
         switch self {
         case .metale: "Metale"
-        case .pieleSiLemn: "Piele si lemn"
+        case .pieleSiLemn: "Piele și lemn"
         case .textile: "Textile"
         case .fantasy: "Fantasy"
         }
@@ -167,10 +167,10 @@ enum CatalogPersonalizare {
     static let culoriPar: [OptiuneCuloarePersonaj] =
         rampa("par-natural", "Natural", ["34231C", "68422D", "A66A42", "D4A071"], 8)
         + rampa("par-blond", "Blond", ["60401F", "A47536", "D5AC5B", "F2D995"], 8)
-        + rampa("par-saten", "Saten", ["33221B", "63402D", "94613E", "C08A5D"], 8)
+        + rampa("par-saten", "Șaten", ["33221B", "63402D", "94613E", "C08A5D"], 8)
         + rampa("par-brunet", "Brunet", ["100F13", "211916", "382922", "594334"], 8)
-        + rampa("par-roscat", "Roscat", ["4A2119", "81391F", "B9572B", "E39A5B"], 8)
-        + rampa("par-gri-alb", "Gri si alb", ["45464F", "777983", "B6B9C0", "F2EEE8"], 8)
+        + rampa("par-roscat", "Roșcat", ["4A2119", "81391F", "B9572B", "E39A5B"], 8)
+        + rampa("par-gri-alb", "Gri și alb", ["45464F", "777983", "B6B9C0", "F2EEE8"], 8)
         + rampa("par-fantasy", "Fantasy", ["263F9E", "7139B9", "D04AA7", "ED5C65", "F0A23F", "48A46D", "28A3B7", "627EE8"], 16)
 
     static let culoriPieleCald = rampa(
@@ -217,7 +217,7 @@ enum CatalogPersonalizare {
 
     static let culoriEchipamentPieleSiLemn = rampa(
         "echipament-lemn",
-        "Piele si lemn",
+        "Piele și lemn",
         ["33231D", "68442F", "A7754C", "D2A46E", "76513A"],
         12
     )

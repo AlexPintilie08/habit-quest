@@ -1,6 +1,8 @@
+import MotorObiceiuri
 import SwiftUI
 
 private enum FilaAcasa: Hashable {
+    case today
     case sat
     case journey
     case character
@@ -8,10 +10,19 @@ private enum FilaAcasa: Hashable {
 }
 
 struct EcranAcasa: View {
-    @State private var filaSelectata = FilaAcasa.sat
+    @State private var filaSelectata = FilaAcasa.today
+    @State private var gestionarObiceiuri = GestionarObiceiuri()
 
     var body: some View {
         TabView(selection: $filaSelectata) {
+            NavigationStack {
+                EcranToday(gestionar: gestionarObiceiuri)
+            }
+            .tabItem {
+                Label("Azi", systemImage: "checklist")
+            }
+            .tag(FilaAcasa.today)
+
             NavigationStack {
                 paginaSat
                     .navigationTitle("Sat")

@@ -32,6 +32,9 @@
 		000000000000000000000059 = {isa = PBXBuildFile; fileRef = 000000000000000000000060; };
 		000000000000000000000055 = {isa = PBXBuildFile; fileRef = 000000000000000000000057; };
 		000000000000000000000056 = {isa = PBXBuildFile; fileRef = 000000000000000000000058; };
+		000000000000000000000061 = {isa = PBXBuildFile; productRef = 000000000000000000000067; };
+		000000000000000000000064 = {isa = PBXBuildFile; fileRef = 000000000000000000000062; };
+		000000000000000000000065 = {isa = PBXBuildFile; fileRef = 000000000000000000000063; };
 		000000000000000000000003 = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
@@ -64,6 +67,8 @@
 		000000000000000000000060 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CatalogPersonalizare.swift; sourceTree = "<group>"; };
 		000000000000000000000057 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PanouAspectPersonaj.swift; sourceTree = "<group>"; };
 		000000000000000000000058 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PanouEchipamentPersonaj.swift; sourceTree = "<group>"; };
+		000000000000000000000062 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EcranToday.swift; sourceTree = "<group>"; };
+		000000000000000000000063 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EcranAdaugaObicei.swift; sourceTree = "<group>"; };
 		000000000000000000000005 = {
 			isa = PBXFileReference;
 			explicitFileType = wrapper.application;
@@ -75,6 +80,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				000000000000000000000061,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -118,6 +124,8 @@
 				000000000000000000000057,
 				000000000000000000000058,
 				000000000000000000000060,
+				000000000000000000000062,
+				000000000000000000000063,
 				000000000000000000000040,
 			);
 			path = HabitQuest;
@@ -147,6 +155,9 @@
 			productName = HabitQuest;
 			productReference = 000000000000000000000005;
 			productType = "com.apple.product-type.application";
+			packageProductDependencies = (
+				000000000000000000000067,
+			);
 		};
 		000000000000000000000011 = {
 			isa = PBXProject;
@@ -174,6 +185,9 @@
 			projectRoot = "";
 			targets = (
 				000000000000000000000010,
+			);
+			packageReferences = (
+				000000000000000000000066,
 			);
 		};
 		000000000000000000000012 = {
@@ -209,6 +223,8 @@
 				000000000000000000000055,
 				000000000000000000000056,
 				000000000000000000000059,
+				000000000000000000000064,
+				000000000000000000000065,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -304,6 +320,8 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		000000000000000000000066 = {isa = XCLocalSwiftPackageReference; relativePath = HabitQuest/HabitEngine; };
+		000000000000000000000067 = {isa = XCSwiftPackageProductDependency; package = 000000000000000000000066; productName = MotorObiceiuri; };
 	};
 	rootObject = 000000000000000000000011;
 }

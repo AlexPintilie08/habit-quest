@@ -47,11 +47,11 @@ struct PanouAspectPersonaj: View {
                 }
                 .background(CuloriHabitQuest.fundalPrincipal)
             }
-            .navigationTitle("Personalizare")
+            .navigationTitle("Aspect")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Anuleaza") {
+                    Button("Anulează") {
                         inchide()
                     }
                 }
@@ -65,6 +65,8 @@ struct PanouAspectPersonaj: View {
                 }
             }
         }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
     }
 
     private var categorii: some View {
@@ -104,29 +106,17 @@ struct PanouAspectPersonaj: View {
         case .piele:
             continutPiele
         case .fata:
-            continutIndisponibil(
-                titlu: "Formele fetei nu au inca variante grafice.",
-                detalii: "Catalogul va putea primi asseturi separate pentru fiecare forma."
-            )
+            continutIndisponibil(mesaj: "Opțiunile pentru față nu sunt disponibile momentan.")
         case .par:
             continutPar
         case .ochi:
             continutOchi
         case .sprancene:
-            continutIndisponibil(
-                titlu: "Nu exista asseturi separate pentru sprancene.",
-                detalii: "Optiunile raman ascunse pana cand sunt disponibile variante compatibile."
-            )
+            continutIndisponibil(mesaj: "Opțiunile pentru sprâncene nu sunt disponibile momentan.")
         case .barba:
-            continutIndisponibil(
-                titlu: "Nu exista asseturi separate pentru barba.",
-                detalii: "Catalogul de barba este pregatit pentru sprite-uri cu identificatori stabili."
-            )
+            continutIndisponibil(mesaj: "Opțiunile pentru barbă nu sunt disponibile momentan.")
         case .detalii:
-            continutIndisponibil(
-                titlu: "Nu exista variante grafice pentru detalii.",
-                detalii: "Pistruii, cicatricile si semnele distinctive necesita layere dedicate."
-            )
+            continutIndisponibil(mesaj: "Detaliile suplimentare nu sunt disponibile momentan.")
         case .culoriEchipament:
             continutCuloriEchipament
         }
@@ -136,7 +126,7 @@ struct PanouAspectPersonaj: View {
         VStack(alignment: .leading, spacing: 18) {
             stare(
                 .pregatitaPentruViitor,
-                mesaj: "Prezentarea si inaltimea se salveaza. Ilustratia actuala nu poate schimba corpul sau proportiile fara sa fie deformata."
+                mesaj: "Aspectul și înălțimea se salvează, dar nu schimbă previzualizarea."
             )
 
             VStack(alignment: .leading, spacing: 10) {
@@ -144,17 +134,17 @@ struct PanouAspectPersonaj: View {
                     .font(.headline)
 
                 Picker("Prezentare", selection: $ciorna.gen) {
-                    Text("Baiat").tag(GenPersonaj.masculin)
-                    Text("Fata").tag(GenPersonaj.feminin)
+                    Text("Băiat").tag(GenPersonaj.masculin)
+                    Text("Fată").tag(GenPersonaj.feminin)
                 }
                 .pickerStyle(.segmented)
             }
 
-            LabeledContent("Tip de corp", value: "Ilustratia actuala")
+            LabeledContent("Tip de corp", value: "Ilustrația actuală")
 
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Text("Inaltime")
+                    Text("Înălțime")
                     Spacer()
                     Text("\(Int(ciorna.trasaturi.inaltime * 100))%")
                         .foregroundStyle(.secondary)
@@ -162,8 +152,8 @@ struct PanouAspectPersonaj: View {
                 }
 
                 Slider(value: $ciorna.trasaturi.inaltime, in: 0.85...1.15, step: 0.05)
-                    .accessibilityLabel("Inaltime")
-                    .accessibilityValue("\(Int(ciorna.trasaturi.inaltime * 100)) la suta")
+                    .accessibilityLabel("Înălțime")
+                    .accessibilityValue("\(Int(ciorna.trasaturi.inaltime * 100)) la sută")
             }
         }
     }
@@ -172,7 +162,7 @@ struct PanouAspectPersonaj: View {
         VStack(alignment: .leading, spacing: 16) {
             stare(
                 .pregatitaPentruViitor,
-                mesaj: "Nuanta aleasa se salveaza, dar pielea din PNG este pictata in ilustratie. Pentru previzualizare este necesara o masca separata pentru piele."
+                mesaj: "Nuanța aleasă se salvează, dar nu schimbă previzualizarea."
             )
 
             Picker("Subton", selection: $subtonPiele) {
@@ -182,7 +172,7 @@ struct PanouAspectPersonaj: View {
             }
             .pickerStyle(.segmented)
 
-            Text("\(CatalogPersonalizare.culoriPiele(pentru: subtonPiele).count) nuante · \(subtonPiele.titlu)")
+            Text("\(CatalogPersonalizare.culoriPiele(pentru: subtonPiele).count) nuanțe · \(subtonPiele.titlu)")
                 .font(.subheadline.weight(.medium))
 
             grila(
@@ -200,14 +190,14 @@ struct PanouAspectPersonaj: View {
         VStack(alignment: .leading, spacing: 16) {
             stare(
                 .functionala,
-                mesaj: "Cele 64 de nuante recoloreaza doar zona mastii MascaPar. Forma parului ramane cea inclusa in ilustratia actuala."
+                mesaj: "Paleta schimbă nuanța părului din previzualizare. Forma coafurii rămâne aceeași."
             )
 
             VStack(alignment: .leading, spacing: 6) {
                 Text("Coafuri")
                     .font(.headline)
 
-                Text("Nu exista miniaturi sau sprite-uri separate pentru coafuri. Optiunile de stil nu sunt afisate pana cand sunt create asseturi compatibile.")
+                Text("Coafura nu poate fi schimbată încă.")
                     .foregroundStyle(.secondary)
             }
 
@@ -218,7 +208,7 @@ struct PanouAspectPersonaj: View {
             }
             .pickerStyle(.menu)
 
-            Text("\(CatalogPersonalizare.culoriPar(pentru: familiePar).count) nuante · \(familiePar.titlu)")
+            Text("\(CatalogPersonalizare.culoriPar(pentru: familiePar).count) nuanțe · \(familiePar.titlu)")
                 .font(.subheadline.weight(.medium))
 
             grila(
@@ -232,7 +222,7 @@ struct PanouAspectPersonaj: View {
 
             stare(
                 .pregatitaPentruViitor,
-                mesaj: "Highlights au nevoie de o masca separata. Nu sunt aplicate peste fata sau corp."
+                mesaj: "Accentele pentru păr nu sunt disponibile încă."
             )
         }
     }
@@ -241,13 +231,13 @@ struct PanouAspectPersonaj: View {
         VStack(alignment: .leading, spacing: 16) {
             stare(
                 .pregatitaPentruViitor,
-                mesaj: "Culoarea se salveaza, dar ilustratia nu are masca pentru iris. Formele ochilor raman ascunse pana exista miniaturi reale."
+                mesaj: "Culoarea se salvează, dar nu schimbă previzualizarea."
             )
 
             Text("Forma ochilor")
                 .font(.headline)
 
-            Text("Catalogul nu contine variante grafice pentru forma ochilor.")
+            Text("Formele ochilor nu sunt disponibile încă.")
                 .foregroundStyle(.secondary)
 
             Picker("Paleta", selection: $familieOchi) {
@@ -275,7 +265,7 @@ struct PanouAspectPersonaj: View {
         VStack(alignment: .leading, spacing: 16) {
             stare(
                 .functionala,
-                mesaj: "Culoarea primara se aplica mastii lamei sabiei. Culorile secundara si accent se salveaza, dar necesita masti pentru armura si ornamente."
+                mesaj: "Culoarea principală schimbă nuanța lamei din previzualizare. Culorile secundară și accent nu schimbă încă aspectul."
             )
 
             Picker("Canal", selection: $canalEchipament) {
@@ -288,7 +278,7 @@ struct PanouAspectPersonaj: View {
             if canalEchipament != .primara {
                 stare(
                     .pregatitaPentruViitor,
-                    mesaj: "Acest canal nu modifica ilustratia pana cand sunt adaugate masti de material compatibile."
+                    mesaj: "Culoarea aleasă se salvează, dar nu schimbă previzualizarea."
                 )
             }
 
@@ -299,7 +289,7 @@ struct PanouAspectPersonaj: View {
             }
             .pickerStyle(.menu)
 
-            Text("\(CatalogPersonalizare.culoriEchipament(pentru: familieEchipament).count) preseturi · \(familieEchipament.titlu)")
+            Text("\(CatalogPersonalizare.culoriEchipament(pentru: familieEchipament).count) culori · \(familieEchipament.titlu)")
                 .font(.subheadline.weight(.medium))
 
             grila(
@@ -311,7 +301,7 @@ struct PanouAspectPersonaj: View {
 
             ColorPicker("Reglaj fin", selection: bindingPentruEchipament, supportsOpacity: false)
 
-            Text("Paleta este comuna. Pe viitor, fiecare piesa poate primi propria paleta.")
+            Text("Aceeași paletă este folosită pentru toate piesele de echipament.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }
@@ -404,12 +394,8 @@ struct PanouAspectPersonaj: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func continutIndisponibil(titlu: String, detalii: String) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            stare(.indisponibila, mesaj: titlu)
-            Text(detalii)
-                .foregroundStyle(.secondary)
-        }
+    private func continutIndisponibil(mesaj: String) -> some View {
+        stare(.indisponibila, mesaj: mesaj)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 8)
     }
@@ -445,8 +431,8 @@ private enum CanalCuloareEchipament: String, CaseIterable, Identifiable {
 
     var titlu: String {
         switch self {
-        case .primara: "Primara"
-        case .secundara: "Secundara"
+        case .primara: "Principală"
+        case .secundara: "Secundară"
         case .accent: "Accent"
         }
     }
@@ -480,7 +466,7 @@ private struct ButonCuloarePersonaj: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(optiune.nume)
-        .accessibilityValue(esteSelectata ? "Selectata" : "Neselectata")
+        .accessibilityValue(esteSelectata ? "Selectată" : "Neselectată")
         .accessibilityAddTraits(esteSelectata ? .isSelected : [])
     }
 }
