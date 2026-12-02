@@ -6,6 +6,7 @@ public enum EroareOperatieObicei: Error, Equatable {
     case numePreaLung
     case obiectivInvalid
     case frecventaInvalida
+    case obiceiInexistent
     case persistentaIndisponibila
     case salvareEsuata
 }
@@ -25,6 +26,10 @@ public final class GestionarObiceiuri {
         stare.obiceiuri.filter(\.esteActiv)
     }
 
+    public var obiceiuriArhivate: [Obicei] {
+        stare.obiceiuri.filter { !$0.esteActiv }
+    }
+
     public init(
         depozit: any DepozitObiceiuri = StocareObiceiuriJSON(),
         calendar: Calendar = .autoupdatingCurrent,
@@ -40,7 +45,7 @@ public final class GestionarObiceiuri {
             poateModificaDatele = true
         } catch {
             stare = StareObiceiuri()
-            mesajEroare = "Datele obiceiurilor nu au putut fi citite. Reincearca inainte de a continua."
+            mesajEroare = "Datele obiceiurilor nu au putut fi citite. Reîncearcă înainte de a continua."
             poateModificaDatele = false
         }
     }
@@ -95,9 +100,86 @@ public final class GestionarObiceiuri {
             mesajEroare = nil
             return .success(obicei.id)
         } catch {
-            mesajEroare = "Obiceiul nu a putut fi salvat. Incearca din nou."
+            mesajEroare = "Obiceiul nu a putut fi salvat. Încearcă din nou."
             return .failure(.salvareEsuata)
         }
+    }
+
+    @discardableResult
+    public func editeazaObicei(
+        _ obiceiID: UUID,
+        nume: String,
+        obiectiv: Int?,
+        unitate: UnitateObiectiv,
+        frecventa: FrecventaObicei
+    ) -> Result<Void, EroareOperatieObicei> {
+        if let eroare = Obicei.valideaza(
+            nume: nume,
+            obiectiv: obiectiv,
+            unitate: unitate,
+            frecventa: frecventa
+        ) {
+            return .failure(eroareOperatie(pentru: eroare))
+        }
+
+        guard poateModificaDatele, let obiectiv else {
+            return .failure(.persistentaIndisponibila)
+        }
+
+        var stareNoua = stare
+        guard let index = stareNoua.obiceiuri.firstIndex(where: { $0.id == obiceiID }) else {
+            return .failure(.obiceiInexistent)
+        }
+
+        stareNoua.obiceiuri[index].nume = Obicei.numeCuratat(nume)
+        stareNoua.obiceiuri[index].obiectiv = obiectiv
+        stareNoua.obiceiuri[index].unitate = unitate
+        stareNoua.obiceiuri[index].frecventa = frecventa
+
+        return salveaza(stareNoua, mesaj: "Obiceiul nu a putut fi salvat. Încearcă din nou.")
+    }
+
+    @discardableResult
+    public func seteazaActivitatea(
+        _ esteActiv: Bool,
+        pentru obiceiID: UUID
+    ) -> Result<Void, EroareOperatieObicei> {
+        guard poateModificaDatele else {
+            return .failure(.persistentaIndisponibila)
+        }
+
+        var stareNoua = stare
+        guard let index = stareNoua.obiceiuri.firstIndex(where: { $0.id == obiceiID }) else {
+            return .failure(.obiceiInexistent)
+        }
+
+        guard stareNoua.obiceiuri[index].esteActiv != esteActiv else {
+            return .success(())
+        }
+
+        stareNoua.obiceiuri[index].esteActiv = esteActiv
+        return salveaza(
+            stareNoua,
+            mesaj: "Starea obiceiului nu a putut fi salvată. Încearcă din nou."
+        )
+    }
+
+    @discardableResult
+    public func stergeObicei(
+        _ obiceiID: UUID
+    ) -> Result<Void, EroareOperatieObicei> {
+        guard poateModificaDatele else {
+            return .failure(.persistentaIndisponibila)
+        }
+
+        var stareNoua = stare
+        guard stareNoua.obiceiuri.contains(where: { $0.id == obiceiID }) else {
+            return .failure(.obiceiInexistent)
+        }
+
+        stareNoua.obiceiuri.removeAll { $0.id == obiceiID }
+        stareNoua.completari.removeAll { $0.obiceiID == obiceiID }
+        return salveaza(stareNoua, mesaj: "Obiceiul nu a putut fi șters. Încearcă din nou.")
     }
 
     @discardableResult
@@ -128,7 +210,7 @@ public final class GestionarObiceiuri {
             mesajEroare = nil
             return true
         } catch {
-            mesajEroare = "Completarea nu a putut fi salvata. Incearca din nou."
+            mesajEroare = "Completarea nu a putut fi salvată. Încearcă din nou."
             return false
         }
     }
@@ -155,6 +237,20 @@ public final class GestionarObiceiuri {
         }.count
     }
 
+    public func completari(pentru obiceiID: UUID) -> [CompletareObicei] {
+        stare.completari
+            .filter { $0.obiceiID == obiceiID }
+            .sorted { prima, aDoua in
+                let primaData = prima.zi.data(in: calendar)
+                let aDouaData = aDoua.zi.data(in: calendar)
+
+                if let primaData, let aDouaData, primaData != aDouaData {
+                    return primaData > aDouaData
+                }
+                return prima.id > aDoua.id
+            }
+    }
+
     public func curataMesajulDeEroare() {
         mesajEroare = nil
     }
@@ -165,6 +261,21 @@ public final class GestionarObiceiuri {
         case .numePreaLung: .numePreaLung
         case .obiectivInvalid: .obiectivInvalid
         case .frecventaInvalida: .frecventaInvalida
+        }
+    }
+
+    private func salveaza(
+        _ stareNoua: StareObiceiuri,
+        mesaj: String
+    ) -> Result<Void, EroareOperatieObicei> {
+        do {
+            try depozit.salveaza(stareNoua)
+            stare = stareNoua
+            mesajEroare = nil
+            return .success(())
+        } catch {
+            mesajEroare = mesaj
+            return .failure(.salvareEsuata)
         }
     }
 }

@@ -15,6 +15,7 @@ private enum CampFormular: Hashable {
 
 struct EcranAdaugaObicei: View {
     let gestionar: GestionarObiceiuri
+    let obiceiID: UUID?
 
     @Environment(\.dismiss) private var inchide
     @FocusState private var campFocalizat: CampFormular?
@@ -24,6 +25,22 @@ struct EcranAdaugaObicei: View {
     @State private var tipFrecventa = TipFrecventaSelectata.zilnica
     @State private var sesiuniPeSaptamana = 3
     @State private var eroareAfisata: String?
+
+    init(gestionar: GestionarObiceiuri, obicei: Obicei? = nil) {
+        self.gestionar = gestionar
+        obiceiID = obicei?.id
+        _nume = State(initialValue: obicei?.nume ?? "")
+        _obiectivText = State(initialValue: obicei.map { String($0.obiectiv) } ?? "30")
+        _unitate = State(initialValue: obicei?.unitate ?? .minute)
+
+        if case let .saptamanala(sesiuniTinta)? = obicei?.frecventa {
+            _tipFrecventa = State(initialValue: .saptamanala)
+            _sesiuniPeSaptamana = State(initialValue: sesiuniTinta)
+        } else {
+            _tipFrecventa = State(initialValue: .zilnica)
+            _sesiuniPeSaptamana = State(initialValue: 3)
+        }
+    }
 
     private var frecventa: FrecventaObicei {
         switch tipFrecventa {
@@ -85,7 +102,7 @@ struct EcranAdaugaObicei: View {
                 }
             }
         }
-        .navigationTitle("Obicei nou")
+        .navigationTitle(obiceiID == nil ? "Obicei nou" : "Editează obiceiul")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
@@ -113,13 +130,27 @@ struct EcranAdaugaObicei: View {
     }
 
     private func salveazaObiceiul() {
-        let rezultat = gestionar.creeazaObicei(
-            nume: nume,
-            obiectiv: Int(obiectivText),
-            unitate: unitate,
-            frecventa: frecventa
-        )
+        if let obiceiID {
+            let rezultat = gestionar.editeazaObicei(
+                obiceiID,
+                nume: nume,
+                obiectiv: Int(obiectivText),
+                unitate: unitate,
+                frecventa: frecventa
+            )
+            trateazaRezultatul(rezultat)
+        } else {
+            let rezultat = gestionar.creeazaObicei(
+                nume: nume,
+                obiectiv: Int(obiectivText),
+                unitate: unitate,
+                frecventa: frecventa
+            )
+            trateazaRezultatul(rezultat)
+        }
+    }
 
+    private func trateazaRezultatul<T>(_ rezultat: Result<T, EroareOperatieObicei>) {
         switch rezultat {
         case .success:
             inchide()
@@ -144,6 +175,8 @@ struct EcranAdaugaObicei: View {
             "Introdu un obiectiv numeric valid."
         case .frecventaInvalida:
             "Alege între una și șapte sesiuni pe săptămână."
+        case .obiceiInexistent:
+            "Obiceiul nu mai este disponibil."
         case .persistentaIndisponibila, .salvareEsuata:
             gestionar.mesajEroare ?? "Obiceiul nu a putut fi salvat. Încearcă din nou."
         }

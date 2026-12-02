@@ -57,6 +57,16 @@ struct EcranToday: View {
         .navigationTitle("Astăzi")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink {
+                    EcranObiceiuriArhivate(gestionar: gestionar)
+                } label: {
+                    Image(systemName: "archivebox")
+                }
+                .accessibilityLabel("Obiceiuri arhivate")
+                .accessibilityIdentifier("deschide-obiceiuri-arhivate")
+            }
+
+            ToolbarItem(placement: .topBarTrailing) {
                 Button {
                     prezintaFormular = true
                 } label: {
@@ -84,27 +94,33 @@ struct EcranToday: View {
         let esteCompletat = gestionar.esteCompletatAstazi(obicei.id)
 
         return HStack(spacing: 14) {
-            VStack(alignment: .leading, spacing: 5) {
-                Text(obicei.nume)
-                    .font(.headline)
-                    .foregroundStyle(.primary)
+            NavigationLink {
+                EcranDetaliiObicei(gestionar: gestionar, obiceiID: obicei.id)
+            } label: {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(obicei.nume)
+                        .font(.headline)
+                        .foregroundStyle(.primary)
 
-                Text(descriereObiectiv(obicei))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-
-                if case let .saptamanala(sesiuniTinta) = obicei.frecventa {
-                    Text("Progres săptămânal: \(gestionar.progresSaptamanal(pentru: obicei))/\(sesiuniTinta)")
-                        .font(.caption)
+                    Text(descriereObiectiv(obicei))
+                        .font(.subheadline)
                         .foregroundStyle(.secondary)
-                }
 
-                if esteCompletat {
-                    Label("Realizat astăzi", systemImage: "checkmark")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    if case let .saptamanala(sesiuniTinta) = obicei.frecventa {
+                        Text("Progres săptămânal: \(gestionar.progresSaptamanal(pentru: obicei))/\(sesiuniTinta)")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+
+                    if esteCompletat {
+                        Label("Realizat astăzi", systemImage: "checkmark")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .buttonStyle(.plain)
 
             Spacer(minLength: 8)
 
@@ -137,16 +153,6 @@ struct EcranToday: View {
         .listRowBackground(CuloriHabitQuest.fundalPrincipal)
     }
 
-    private func descriereObiectiv(_ obicei: Obicei) -> String {
-        let obiectiv = "\(obicei.obiectiv) \(obicei.unitate.denumire(pentru: obicei.obiectiv))"
-        switch obicei.frecventa {
-        case .zilnica:
-            return "\(obiectiv) pe zi"
-        case let .saptamanala(sesiuniTinta):
-            return "\(obiectiv) · \(sesiuniTinta) sesiuni pe săptămână"
-        }
-    }
-
     private func dataAfisata(_ data: Date) -> String {
         data.formatted(
             .dateTime
@@ -155,5 +161,15 @@ struct EcranToday: View {
                 .day()
                 .month(.wide)
         ).localizedCapitalized
+    }
+}
+
+func descriereObiectiv(_ obicei: Obicei) -> String {
+    let obiectiv = "\(obicei.obiectiv) \(obicei.unitate.denumire(pentru: obicei.obiectiv))"
+    switch obicei.frecventa {
+    case .zilnica:
+        return "\(obiectiv) pe zi"
+    case let .saptamanala(sesiuniTinta):
+        return "\(obiectiv) · \(sesiuniTinta) sesiuni pe săptămână"
     }
 }
