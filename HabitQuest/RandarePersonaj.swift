@@ -28,6 +28,10 @@ struct RandarePersonaj: View {
                 ForEach(straturiRandate) { strat in
                     if let imagine = UIImage(named: strat.asset.identificator) {
                         continut(imagine, pentru: strat, dimensiune: geometrie.size)
+                            // Animatorul idle nu trebuie sa animeze frame-urile dependente de geometrie.
+                            .transaction { tranzactie in
+                                tranzactie.animation = nil
+                            }
                     }
                 }
             }

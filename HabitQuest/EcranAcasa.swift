@@ -69,7 +69,6 @@ struct EcranAcasa: View {
                 }
                 .tag(FilaAcasa.setari)
         }
-        .animation(nil, value: filaSelectata == .character)
         .tint(
             filaSelectata == .journey
                 ? culori.accentChihlimbar
