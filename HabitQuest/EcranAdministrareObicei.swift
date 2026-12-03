@@ -5,7 +5,9 @@ struct EcranDetaliiObicei: View {
     let gestionar: GestionarObiceiuri
     let obiceiID: UUID
 
+    @Environment(\.culoriHabitQuest) private var culori
     @Environment(\.dismiss) private var inchide
+    @AppStorage("vibratiiActive") private var vibratiiActive = true
     @State private var prezintaEditarea = false
     @State private var confirmaStergerea = false
     @State private var eroareAfisata: String?
@@ -20,15 +22,19 @@ struct EcranDetaliiObicei: View {
 
     var body: some View {
         Group {
-            if let obicei {
+            if !gestionar.poateModificaDatele {
+                StareDateObiceiuri(gestionar: gestionar)
+            } else if let obicei {
                 formular(obicei)
             } else {
-                ContentUnavailableView(
+                StareContinut(
                     "Obiceiul nu mai este disponibil",
-                    systemImage: "checklist"
+                    pictograma: "checklist"
                 )
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(culori.fundalPrincipal)
         .navigationTitle(obicei?.nume ?? "Detalii obicei")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $prezintaEditarea) {
@@ -36,10 +42,13 @@ struct EcranDetaliiObicei: View {
                 if let obicei {
                     EcranAdaugaObicei(gestionar: gestionar, obicei: obicei)
                 } else {
-                    ContentUnavailableView(
+                    StareContinut(
                         "Obiceiul nu mai este disponibil",
-                        systemImage: "checklist"
+                        pictograma: "checklist"
                     )
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(culori.fundalPrincipal)
+                    .presentationBackground(culori.fundalPrincipal)
                 }
             }
         }
@@ -55,14 +64,7 @@ struct EcranDetaliiObicei: View {
         } message: {
             Text("Obiceiul și toate completările sale vor fi șterse.")
         }
-        .alert("Modificarea nu a putut fi salvată", isPresented: Binding(
-            get: { eroareAfisata != nil },
-            set: { if !$0 { eroareAfisata = nil } }
-        )) {
-            Button("OK") { eroareAfisata = nil }
-        } message: {
-            Text(eroareAfisata ?? "Încearcă din nou.")
-        }
+        .alertaOperatie("Modificarea nu a putut fi salvată", mesaj: $eroareAfisata)
     }
 
     private func formular(_ obicei: Obicei) -> some View {
@@ -76,10 +78,11 @@ struct EcranDetaliiObicei: View {
                 LabeledContent("Stare") {
                     Text(obicei.esteActiv ? "Activ" : "Arhivat")
                         .foregroundStyle(
-                            obicei.esteActiv ? CuloriHabitQuest.progres : .secondary
+                            obicei.esteActiv ? culori.progres : culori.textSecundar
                         )
                 }
             }
+            .listRowBackground(culori.suprafataSecundara)
 
             Section("Progres") {
                 LabeledContent("Completări totale", value: "\(completari.count)")
@@ -91,22 +94,24 @@ struct EcranDetaliiObicei: View {
                     )
                 }
             }
+            .listRowBackground(culori.suprafataSecundara)
 
             Section("Completări") {
                 if completari.isEmpty {
                     Text("Nu există completări încă.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(culori.textSecundar)
                 } else {
                     ForEach(completari) { completare in
                         Label {
                             Text(denumireData(completare.zi))
                         } icon: {
                             Image(systemName: "checkmark.circle")
-                                .foregroundStyle(CuloriHabitQuest.progres)
+                                .foregroundStyle(culori.progres)
                         }
                     }
                 }
             }
+            .listRowBackground(culori.suprafataSecundara)
 
             Section("Gestionare") {
                 Button {
@@ -135,10 +140,9 @@ struct EcranDetaliiObicei: View {
                 }
                 .accessibilityIdentifier("sterge-obicei")
             }
+            .listRowBackground(culori.suprafataSecundara)
         }
-        .scrollContentBackground(.hidden)
-        .background(CuloriHabitQuest.fundalPrincipal)
-        .tint(CuloriHabitQuest.actiune)
+        .fundalListaHabitQuest()
     }
 
     private func descriereFrecventa(_ frecventa: FrecventaObicei) -> String {
@@ -166,20 +170,20 @@ struct EcranDetaliiObicei: View {
     }
 
     private func seteazaArhivarea(_ esteActiv: Bool) {
-        switch gestionar.seteazaActivitatea(esteActiv, pentru: obiceiID) {
-        case .success:
-            inchide()
-        case .failure(let eroare):
-            eroareAfisata = mesaj(pentru: eroare)
-            gestionar.curataMesajulDeEroare()
-        }
+        trateazaRezultatul(gestionar.seteazaActivitatea(esteActiv, pentru: obiceiID))
     }
 
     private func stergeObiceiul() {
-        switch gestionar.stergeObicei(obiceiID) {
+        trateazaRezultatul(gestionar.stergeObicei(obiceiID))
+    }
+
+    private func trateazaRezultatul(_ rezultat: Result<Void, EroareOperatieObicei>) {
+        switch rezultat {
         case .success:
+            FeedbackHabitQuest.reda(.succes, activ: vibratiiActive)
             inchide()
         case .failure(let eroare):
+            FeedbackHabitQuest.reda(.eroare, activ: vibratiiActive)
             eroareAfisata = mesaj(pentru: eroare)
             gestionar.curataMesajulDeEroare()
         }
@@ -206,70 +210,75 @@ struct EcranDetaliiObicei: View {
 struct EcranObiceiuriArhivate: View {
     let gestionar: GestionarObiceiuri
 
+    @Environment(\.culoriHabitQuest) private var culori
+    @Environment(\.dynamicTypeSize) private var marimeText
+    @AppStorage("vibratiiActive") private var vibratiiActive = true
     @State private var eroareAfisata: String?
 
     var body: some View {
         Group {
-            if gestionar.obiceiuriArhivate.isEmpty {
-                ContentUnavailableView(
-                    "Niciun obicei arhivat",
-                    systemImage: "archivebox",
-                    description: Text("Obiceiurile arhivate vor apărea aici.")
-                )
+            if !gestionar.poateModificaDatele {
+                StareDateObiceiuri(gestionar: gestionar)
+            } else if gestionar.obiceiuriArhivate.isEmpty {
+                StareContinut("Niciun obicei arhivat", pictograma: "archivebox")
             } else {
                 List {
                     ForEach(gestionar.obiceiuriArhivate) { obicei in
-                        HStack(spacing: 12) {
-                            NavigationLink {
-                                EcranDetaliiObicei(gestionar: gestionar, obiceiID: obicei.id)
-                            } label: {
-                                VStack(alignment: .leading, spacing: 5) {
-                                    Text(obicei.nume)
-                                        .font(.headline)
-                                        .foregroundStyle(.primary)
-                                    Text(descriereObiectiv(obicei))
-                                        .font(.subheadline)
-                                        .foregroundStyle(.secondary)
-                                }
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            }
-                            .buttonStyle(.plain)
-
-                            Button {
-                                reactiveaza(obicei)
-                            } label: {
-                                Label("Reactivează", systemImage: "arrow.uturn.backward")
-                            }
-                            .buttonStyle(.bordered)
-                            .accessibilityIdentifier("reactiveaza-\(obicei.id.uuidString)")
-                        }
-                        .padding(.vertical, SpatiiHabitQuest.compact / 2)
-                        .listRowBackground(CuloriHabitQuest.suprafataSecundara)
+                        randArhivat(obicei)
                     }
                 }
                 .listStyle(.insetGrouped)
                 .listRowSpacing(SpatiiHabitQuest.compact)
-                .scrollContentBackground(.hidden)
-                .background(CuloriHabitQuest.fundalPrincipal)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .fundalListaHabitQuest()
         .navigationTitle("Arhivate")
-        .tint(CuloriHabitQuest.actiune)
-        .alert("Modificarea nu a putut fi salvată", isPresented: Binding(
-            get: { eroareAfisata != nil },
-            set: { if !$0 { eroareAfisata = nil } }
-        )) {
-            Button("OK") { eroareAfisata = nil }
-        } message: {
-            Text(eroareAfisata ?? "Încearcă din nou.")
+        .alertaOperatie("Modificarea nu a putut fi salvată", mesaj: $eroareAfisata)
+    }
+
+    private func randArhivat(_ obicei: Obicei) -> some View {
+        let aspect = marimeText.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: SpatiiHabitQuest.compact))
+            : AnyLayout(HStackLayout(spacing: SpatiiHabitQuest.normal))
+
+        return aspect {
+            NavigationLink {
+                EcranDetaliiObicei(gestionar: gestionar, obiceiID: obicei.id)
+            } label: {
+                VStack(alignment: .leading, spacing: SpatiiHabitQuest.compact / 2) {
+                    Text(obicei.nume)
+                        .font(TipografieHabitQuest.accent)
+                        .foregroundStyle(culori.textPrincipal)
+                    Text(descriereObiectiv(obicei))
+                        .font(TipografieHabitQuest.secundar)
+                        .foregroundStyle(culori.textSecundar)
+                }
+                .frame(maxWidth: .infinity, minHeight: SpatiiHabitQuest.zonaInteractivaMinima, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                reactiveaza(obicei)
+            } label: {
+                Label("Reactivează", systemImage: "arrow.uturn.backward")
+                    .frame(minHeight: SpatiiHabitQuest.zonaInteractivaMinima)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.borderless)
+            .accessibilityIdentifier("reactiveaza-\(obicei.id.uuidString)")
         }
+        .padding(.vertical, SpatiiHabitQuest.compact / 2)
+        .listRowBackground(culori.suprafataSecundara)
     }
 
     private func reactiveaza(_ obicei: Obicei) {
         switch gestionar.seteazaActivitatea(true, pentru: obicei.id) {
         case .success:
-            break
+            FeedbackHabitQuest.reda(.succes, activ: vibratiiActive)
         case .failure(let eroare):
+            FeedbackHabitQuest.reda(.eroare, activ: vibratiiActive)
             eroareAfisata = gestionar.mesajEroare ?? mesaj(pentru: eroare)
             gestionar.curataMesajulDeEroare()
         }

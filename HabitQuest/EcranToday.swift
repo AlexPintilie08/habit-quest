@@ -4,6 +4,10 @@ import SwiftUI
 struct EcranToday: View {
     let gestionar: GestionarObiceiuri
 
+    @Environment(\.culoriHabitQuest) private var culori
+    @Environment(\.accessibilityReduceMotion) private var reduceMiscarea
+    @AppStorage("animatiiActive") private var animatiiActive = true
+    @AppStorage("vibratiiActive") private var vibratiiActive = true
     @State private var prezintaFormular = false
     @State private var eroareAfisata: String?
 
@@ -11,35 +15,21 @@ struct EcranToday: View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
             VStack(alignment: .leading, spacing: 0) {
                 Text(dataAfisata(context.date))
-                    .font(.subheadline)
-                    .foregroundStyle(CuloriHabitQuest.textSecundar)
+                    .font(TipografieHabitQuest.secundar)
+                    .foregroundStyle(culori.textSecundar)
                     .padding(.horizontal, SpatiiHabitQuest.margineEcran)
                     .padding(.top, SpatiiHabitQuest.compact)
                     .padding(.bottom, SpatiiHabitQuest.normal)
 
                 Group {
                     if !gestionar.poateModificaDatele {
-                        ContentUnavailableView {
-                            Label("Obiceiurile nu sunt disponibile", systemImage: "exclamationmark.icloud")
-                                .foregroundStyle(CuloriHabitQuest.avertisment)
-                        } description: {
-                            Text(gestionar.mesajEroare ?? "Datele nu au putut fi citite.")
-                        } actions: {
-                            Button("Reîncearcă") {
-                                _ = gestionar.reincearcaIncarcarea()
-                            }
-                            .buttonStyle(.borderedProminent)
-                        }
+                        StareDateObiceiuri(gestionar: gestionar)
                     } else if gestionar.obiceiuriActive.isEmpty {
-                        ContentUnavailableView {
-                            Label("Niciun obicei pentru azi", systemImage: "checklist")
-                        } description: {
-                            Text("Începe cu un obicei.")
-                        } actions: {
+                        StareContinut("Niciun obicei pentru azi", pictograma: "checklist") {
                             Button("Adaugă primul obicei", systemImage: "plus") {
                                 prezintaFormular = true
                             }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.bordered)
                         }
                     } else {
                         List {
@@ -49,16 +39,15 @@ struct EcranToday: View {
                         }
                         .listStyle(.insetGrouped)
                         .listRowSpacing(SpatiiHabitQuest.compact)
-                        .scrollContentBackground(.hidden)
-                        .background(CuloriHabitQuest.fundalPrincipal)
+                        .fundalListaHabitQuest()
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .background(CuloriHabitQuest.fundalPrincipal)
+            .background(culori.fundalPrincipal)
         }
         .navigationTitle("Astăzi")
-        .tint(CuloriHabitQuest.actiune)
+        .tint(culori.actiune)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 NavigationLink {
@@ -84,14 +73,7 @@ struct EcranToday: View {
                 EcranAdaugaObicei(gestionar: gestionar)
             }
         }
-        .alert("Nu s-a putut salva", isPresented: Binding(
-            get: { eroareAfisata != nil },
-            set: { if !$0 { eroareAfisata = nil } }
-        )) {
-            Button("OK") { eroareAfisata = nil }
-        } message: {
-            Text(eroareAfisata ?? "Încearcă din nou.")
-        }
+        .alertaOperatie("Nu s-a putut salva", mesaj: $eroareAfisata)
     }
 
     private func randObicei(_ obicei: Obicei) -> some View {
@@ -101,46 +83,47 @@ struct EcranToday: View {
             NavigationLink {
                 EcranDetaliiObicei(gestionar: gestionar, obiceiID: obicei.id)
             } label: {
-                VStack(alignment: .leading, spacing: SpatiiHabitQuest.compact / 2) {
+                VStack(alignment: .leading, spacing: SpatiiHabitQuest.mic) {
                     Text(obicei.nume)
-                        .font(.headline)
-                        .foregroundStyle(.primary)
+                        .font(TipografieHabitQuest.accent)
+                        .foregroundStyle(culori.textPrincipal)
 
                     Text(descriereObiectiv(obicei))
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .font(TipografieHabitQuest.secundar)
+                        .foregroundStyle(culori.textSecundar)
 
                     if case let .saptamanala(sesiuniTinta) = obicei.frecventa {
                         Text("Progres săptămânal: \(gestionar.progresSaptamanal(pentru: obicei))/\(sesiuniTinta)")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .font(TipografieHabitQuest.detaliu)
+                            .foregroundStyle(culori.textSecundar)
                     }
-
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, minHeight: SpatiiHabitQuest.zonaInteractivaMinima, alignment: .leading)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-
-            Spacer(minLength: 8)
 
             Button {
                 let salvat = gestionar.seteazaCompletarea(
                     pentru: obicei.id,
                     esteCompletat: !esteCompletat
                 )
-                if !salvat {
+                if salvat {
+                    FeedbackHabitQuest.reda(esteCompletat ? .selectie : .succes, activ: vibratiiActive)
+                } else {
+                    FeedbackHabitQuest.reda(.eroare, activ: vibratiiActive)
                     eroareAfisata = gestionar.mesajEroare ?? "Completarea nu a putut fi salvată."
                     gestionar.curataMesajulDeEroare()
                 }
             } label: {
                 Image(systemName: esteCompletat ? "checkmark.circle.fill" : "circle")
-                    .font(.title2)
-                    .foregroundStyle(
-                        esteCompletat ? CuloriHabitQuest.progres : Color.secondary
-                    )
+                    .font(TipografieHabitQuest.subtitlu)
+                    .foregroundStyle(esteCompletat ? culori.progres : culori.textSecundar)
+                    .contentTransition(animatiiActive && !reduceMiscarea ? .symbolEffect(.replace) : .identity)
+                    .animation(animatiiActive && !reduceMiscarea ? MiscareHabitQuest.scurta : nil, value: esteCompletat)
                     .frame(
-                        width: SpatiiHabitQuest.zonaInteractivaMinima,
-                        height: SpatiiHabitQuest.zonaInteractivaMinima
+                        minWidth: SpatiiHabitQuest.zonaInteractivaMinima,
+                        minHeight: SpatiiHabitQuest.zonaInteractivaMinima
                     )
                     .contentShape(Rectangle())
             }
@@ -151,8 +134,8 @@ struct EcranToday: View {
             .accessibilityValue(esteCompletat ? "Realizat astăzi" : "Nerealizat")
             .accessibilityIdentifier("completare-\(obicei.id.uuidString)")
         }
-        .padding(.vertical, SpatiiHabitQuest.compact / 2)
-        .listRowBackground(CuloriHabitQuest.suprafataSecundara)
+        .padding(.vertical, SpatiiHabitQuest.mic)
+        .listRowBackground(culori.suprafataSecundara)
     }
 
     private func dataAfisata(_ data: Date) -> String {
@@ -163,6 +146,84 @@ struct EcranToday: View {
                 .day()
                 .month(.wide)
         ).localizedCapitalized
+    }
+}
+
+struct StareContinut<Actiuni: View>: View {
+    @Environment(\.culoriHabitQuest) private var culori
+
+    let titlu: LocalizedStringKey
+    let pictograma: String
+    let mesaj: String?
+    let esteEroare: Bool
+    let actiuni: Actiuni
+
+    init(
+        _ titlu: LocalizedStringKey,
+        pictograma: String,
+        mesaj: String? = nil,
+        esteEroare: Bool = false,
+        @ViewBuilder actiuni: () -> Actiuni = { EmptyView() }
+    ) {
+        self.titlu = titlu
+        self.pictograma = pictograma
+        self.mesaj = mesaj
+        self.esteEroare = esteEroare
+        self.actiuni = actiuni()
+    }
+
+    var body: some View {
+        ContentUnavailableView {
+            Label {
+                Text(titlu)
+                    .foregroundStyle(culori.textPrincipal)
+            } icon: {
+                Image(systemName: pictograma)
+                    .foregroundStyle(esteEroare ? culori.eroare : culori.textSecundar)
+            }
+        } description: {
+            if let mesaj {
+                Text(mesaj)
+                    .foregroundStyle(culori.textSecundar)
+            }
+        } actions: {
+            actiuni
+        }
+        .tint(culori.actiune)
+    }
+}
+
+struct StareDateObiceiuri: View {
+    let gestionar: GestionarObiceiuri
+
+    @AppStorage("vibratiiActive") private var vibratiiActive = true
+
+    var body: some View {
+        StareContinut(
+            "Obiceiurile nu sunt disponibile",
+            pictograma: "exclamationmark.triangle",
+            mesaj: gestionar.mesajEroare ?? "Datele nu au putut fi citite.",
+            esteEroare: true
+        ) {
+            Button("Reîncearcă") {
+                let incarcat = gestionar.reincearcaIncarcarea()
+                FeedbackHabitQuest.reda(incarcat ? .succes : .eroare, activ: vibratiiActive)
+            }
+            .buttonStyle(.bordered)
+        }
+    }
+}
+
+extension View {
+    func alertaOperatie(_ titlu: LocalizedStringKey, mesaj: Binding<String?>) -> some View {
+        alert(titlu, isPresented: Binding(
+            get: { mesaj.wrappedValue != nil },
+            set: { if !$0 { mesaj.wrappedValue = nil } }
+        )) {
+            Button("OK") { mesaj.wrappedValue = nil }
+        } message: {
+            Text(mesaj.wrappedValue ?? "Încearcă din nou.")
+        }
     }
 }
 

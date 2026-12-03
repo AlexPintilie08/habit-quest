@@ -1,80 +1,146 @@
 import AVFAudio
+import MotorObiceiuri
 import SwiftUI
-import UIKit
 
-enum TemaAplicatie: String, CaseIterable, Identifiable {
-    case sistem
-    case light
-    case dark
+struct EcranSetari: View {
+    @Environment(\.culoriHabitQuest) private var culori
+    @AppStorage("numeProfilLocal") private var numeProfil: String = ""
+    let gestionar: GestionarObiceiuri
 
-    var id: String { rawValue }
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("Profil și cont") {
+                    NavigationLink {
+                        EcranProfilLocal()
+                    } label: {
+                        Label(numeProfil.isEmpty ? "Profil local" : numeProfil, systemImage: "person.crop.circle")
+                    }
+                    NavigationLink {
+                        EcranContDemo()
+                    } label: {
+                        Label("Administrare cont", systemImage: "key")
+                    }
+                }
+                .listRowBackground(culori.suprafataSecundara)
 
-    var titlu: String {
-        switch self {
-        case .sistem: "Sistem"
-        case .light: "Light"
-        case .dark: "Dark"
-        }
-    }
+                Section("Preferințe") {
+                    NavigationLink {
+                        Form {
+                            SectiuneAspect()
+                        }
+                        .fundalListaHabitQuest()
+                        .navigationTitle("Aspect")
+                    } label: {
+                        Label("Aspect", systemImage: "paintpalette")
+                    }
+                    NavigationLink {
+                        EcranSunetSiMiscare()
+                    } label: {
+                        Label("Sunet, vibrații și animații", systemImage: "waveform")
+                    }
+                    NavigationLink {
+                        EcranNotificari()
+                    } label: {
+                        Label("Notificări", systemImage: "bell")
+                    }
+                    NavigationLink {
+                        EcranAccesibilitate()
+                    } label: {
+                        Label("Accesibilitate", systemImage: "accessibility")
+                    }
+                    NavigationLink {
+                        EcranLimba()
+                    } label: {
+                        Label("Limbă", systemImage: "globe")
+                    }
+                }
+                .listRowBackground(culori.suprafataSecundara)
 
-    var schemaCulori: ColorScheme? {
-        switch self {
-        case .sistem: nil
-        case .light: .light
-        case .dark: .dark
+                Section("Date și confidențialitate") {
+                    NavigationLink {
+                        EcranDateLocale(gestionar: gestionar)
+                    } label: {
+                        Label("Date și progres", systemImage: "externaldrive")
+                    }
+                    NavigationLink {
+                        EcranConfidentialitate()
+                    } label: {
+                        Label("Confidențialitate", systemImage: "hand.raised")
+                    }
+                }
+                .listRowBackground(culori.suprafataSecundara)
+
+                Section("Despre și ajutor") {
+                    NavigationLink {
+                        EcranDespre()
+                    } label: {
+                        Label("Despre Habit Quest", systemImage: "info.circle")
+                    }
+                    NavigationLink {
+                        EcranAjutor()
+                    } label: {
+                        Label("Ajutor și tutorial", systemImage: "questionmark.circle")
+                    }
+                }
+                .listRowBackground(culori.suprafataSecundara)
+            }
+            .listStyle(.insetGrouped)
+            .fundalListaHabitQuest()
+            .navigationTitle("Setări")
         }
     }
 }
 
-struct EcranSetari: View {
+private struct EcranSunetSiMiscare: View {
+    @Environment(\.culoriHabitQuest) private var culori
+    @Environment(\.accessibilityReduceMotion) private var reduceMiscarea
     @AppStorage("efecteSonoreActive") private var efecteSonoreActive = true
     @AppStorage("vibratiiActive") private var vibratiiActive = true
-    @AppStorage("temaAplicatie") private var temaAplicatie = TemaAplicatie.sistem.rawValue
     @AppStorage("animatiiActive") private var animatiiActive = true
     @State private var playerAudio: AVAudioPlayer?
+    @State private var eroareSunet = false
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section("Sunet si feedback") {
-                    Toggle("Efecte sonore", isOn: $efecteSonoreActive)
-                    Toggle("Vibratii", isOn: $vibratiiActive)
+        Form {
+            Section("Sunet și feedback") {
+                Toggle("Efecte sonore", isOn: $efecteSonoreActive)
+                Toggle("Vibrații", isOn: $vibratiiActive)
 
-                    Button("Testeaza sunet", action: testeazaSunet)
-                        .disabled(!efecteSonoreActive)
+                Button("Testează sunetul", action: testeazaSunet)
+                    .disabled(!efecteSonoreActive)
 
-                    Button("Testeaza vibratia", action: testeazaVibratia)
-                        .disabled(!vibratiiActive)
+                Button("Testează vibrația") {
+                    FeedbackHabitQuest.reda(.selectie, activ: vibratiiActive)
                 }
+                .disabled(!vibratiiActive)
+            }
+            .listRowBackground(culori.suprafataSecundara)
 
-                Section("Aspect") {
-                    Picker("Tema", selection: $temaAplicatie) {
-                        ForEach(TemaAplicatie.allCases) { tema in
-                            Text(tema.titlu).tag(tema.rawValue)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                }
-
-                Section("Animatii") {
-                    Toggle("Animatii", isOn: $animatiiActive)
-                }
-
-                Section("Aplicatie") {
-                    NavigationLink("Despre Habit Quest") {
-                        EcranDespre()
-                    }
+            Section {
+                Toggle("Animații", isOn: $animatiiActive)
+            } header: {
+                Text("Mișcare")
+            } footer: {
+                if reduceMiscarea {
+                    Text("Reducerea mișcării este activă în iOS și are prioritate.")
                 }
             }
-            .scrollContentBackground(.hidden)
-            .background(CuloriHabitQuest.fundalPrincipal)
-            .navigationTitle("Setari")
+            .listRowBackground(culori.suprafataSecundara)
+        }
+        .fundalListaHabitQuest()
+        .navigationTitle("Sunet și mișcare")
+        .alert("Sunetul nu a putut fi redat", isPresented: $eroareSunet) {
+            Button("OK", role: .cancel) {}
         }
     }
 
     private func testeazaSunet() {
-        guard efecteSonoreActive,
-              let url = Bundle.main.url(forResource: "SunetTest", withExtension: "wav") else { return }
+        guard efecteSonoreActive else { return }
+        guard let url = Bundle.main.url(forResource: "SunetTest", withExtension: "wav") else {
+            afiseazaEroareSunet()
+            return
+        }
 
         do {
             let sesiune = AVAudioSession.sharedInstance()
@@ -83,50 +149,105 @@ struct EcranSetari: View {
 
             playerAudio = try AVAudioPlayer(contentsOf: url)
             playerAudio?.volume = 0.24
-            playerAudio?.play()
+            if playerAudio?.play() != true {
+                afiseazaEroareSunet()
+            }
         } catch {
-            playerAudio = nil
+            afiseazaEroareSunet()
         }
     }
 
-    private func testeazaVibratia() {
-        guard vibratiiActive else { return }
-
-        let feedback = UIImpactFeedbackGenerator(style: .light)
-        feedback.prepare()
-        feedback.impactOccurred()
+    private func afiseazaEroareSunet() {
+        playerAudio = nil
+        eroareSunet = true
+        FeedbackHabitQuest.reda(.eroare, activ: vibratiiActive)
     }
 }
 
-private struct EcranDespre: View {
-    private var versiune: String? {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-    }
-
-    private var build: String? {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
-    }
+private struct SectiuneAspect: View {
+    @Environment(\.culoriHabitQuest) private var culori
+    @AppStorage(ModAspect.cheie) private var modAspect = ModAspect.sistem
+    @AppStorage(TemaCromatica.cheie) private var tema = TemaCromatica.cloud
+    @AppStorage(AccentCromatic.cheie) private var accent = AccentCromatic.automat
+    @AppStorage("vibratiiActive") private var vibratiiActive = true
 
     var body: some View {
-        Form {
-            Section("Aplicatie") {
-                LabeledContent("Nume", value: "Habit Quest")
-
-                if let versiune {
-                    LabeledContent("Versiune", value: versiune)
-                }
-
-                if let build {
-                    LabeledContent("Build", value: build)
+        Section {
+            Picker("Temă", selection: $tema) {
+                ForEach(TemaCromatica.allCases, id: \.self) { optiune in
+                    Text(optiune.titlu).tag(optiune)
                 }
             }
+            .onChange(of: tema) { redaSelectie() }
 
-            Section("Despre proiect") {
-                Text("Habit Quest transforma formarea obiceiurilor intr-o aventura de zi cu zi.")
+            Picker("Mod", selection: $modAspect) {
+                ForEach(ModAspect.allCases, id: \.self) { optiune in
+                    Text(optiune.titlu).tag(optiune)
+                }
+            }
+            .onChange(of: modAspect) { redaSelectie() }
+
+            Picker("Accent", selection: $accent) {
+                ForEach(AccentCromatic.allCases, id: \.self) { optiune in
+                    Text(optiune.titlu).tag(optiune)
+                }
+            }
+            .onChange(of: accent) { redaSelectie() }
+
+            PrevizualizareTema()
+        } header: {
+            Text("Aspect")
+        } footer: {
+            Text("Sistem urmează modul iPhone-ului. Accentul «Din temă» se schimbă odată cu tema.")
+        }
+        .listRowBackground(culori.suprafataSecundara)
+    }
+
+    private func redaSelectie() {
+        FeedbackHabitQuest.reda(.selectie, activ: vibratiiActive)
+    }
+}
+
+private struct PrevizualizareTema: View {
+    @Environment(\.culoriHabitQuest) private var culori
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: SpatiiHabitQuest.compact) {
+            Text("Previzualizare")
+                .font(TipografieHabitQuest.accent)
+                .foregroundStyle(culori.textPrincipal)
+
+            Text(culori.tema.titlu)
+                .font(TipografieHabitQuest.secundar)
+                .foregroundStyle(culori.textSecundar)
+
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: SpatiiHabitQuest.sectiune) {
+                    mostre
+                }
+                VStack(alignment: .leading, spacing: SpatiiHabitQuest.compact) {
+                    mostre
+                }
             }
         }
-        .scrollContentBackground(.hidden)
-        .background(CuloriHabitQuest.fundalPrincipal)
-        .navigationTitle("Despre Habit Quest")
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(SpatiiHabitQuest.normal)
+        .background(culori.fundalPrincipal, in: RoundedRectangle(cornerRadius: SpatiiHabitQuest.normal))
+        .padding(.vertical, SpatiiHabitQuest.mic)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Previzualizare temă")
+        .accessibilityValue(Text(culori.tema.titlu))
+    }
+
+    private var mostre: some View {
+        Group {
+            Label("Acțiune", systemImage: "plus.circle")
+                .foregroundStyle(culori.actiune)
+            Label("Progres", systemImage: "checkmark.circle.fill")
+                .foregroundStyle(culori.progres)
+            Label("Atenție", systemImage: "exclamationmark.triangle")
+                .foregroundStyle(culori.avertisment)
+        }
+        .font(TipografieHabitQuest.detaliu)
     }
 }

@@ -1,10 +1,26 @@
 import SwiftUI
 
 struct EcranBunVenit: View {
+    @Environment(\.culoriHabitQuest) private var culori
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverActiv
+    @AppStorage("animatiiActive") private var animatiiActive = true
+    @AppStorage("vibratiiActive") private var vibratiiActive = true
+
     let deschideAutentificarea: () -> Void
 
     @State private var paginaActiva = 0
     @State private var progresActiv = 0.0
+    @State private var aIncheiat = false
+
+    private var parcurgereAutomata: Bool {
+        animatiiActive && !reduceMotion && !voiceOverActiv
+    }
+
+    private struct StarePaginare: Equatable {
+        let paginaActiva: Int
+        let parcurgereAutomata: Bool
+    }
 
     private let slideuri = [
         SlideBunVenit(
@@ -55,62 +71,91 @@ struct EcranBunVenit: View {
         .tabViewStyle(.page(indexDisplayMode: .never))
         .safeAreaInset(edge: .bottom, spacing: 0) {
             HStack(alignment: .bottom) {
-                Button(action: deschideAutentificarea) {
+                Button {
+                    FeedbackHabitQuest.reda(.selectie, activ: vibratiiActive)
+                    incheieOnboarding()
+                } label: {
                     Text("Skip")
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.large)
+                .accessibilityLabel("Omite introducerea")
 
-                Spacer(minLength: 20)
+                Spacer(minLength: SpatiiHabitQuest.normal)
 
-                VStack(alignment: .trailing, spacing: 14) {
-                    Button(action: treciLaUrmatorulSlide) {
-                        Image(systemName: "arrow.right")
-                            .font(.title3.weight(.semibold))
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-                    .tint(CuloriHabitQuest.actiune)
-                    .clipShape(Circle())
-                    .frame(width: 56, height: 56)
-                    .accessibilityLabel("Urmatorul slide")
+                VStack(alignment: .trailing, spacing: SpatiiHabitQuest.normal) {
+                    butonUrmatorulSlide
 
                     IndicatorPaginare(
                         paginaActiva: paginaActiva,
                         numarPagini: slideuri.count,
-                        progres: progresActiv
+                        progres: parcurgereAutomata ? progresActiv : 1
                     )
                 }
             }
-            .padding(.horizontal, 24)
-            .padding(.bottom, 12)
-            .padding(.top, 8)
-            .background(CuloriHabitQuest.fundalPrincipal)
+            .padding(.horizontal, SpatiiHabitQuest.margineEcran)
+            .padding(.bottom, SpatiiHabitQuest.normal)
+            .padding(.top, SpatiiHabitQuest.compact)
+            .background(culori.fundalPrincipal)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(CuloriHabitQuest.fundalPrincipal.ignoresSafeArea())
-        .task(id: paginaActiva) {
+        .background(culori.fundalPrincipal.ignoresSafeArea())
+        .task(id: StarePaginare(paginaActiva: paginaActiva, parcurgereAutomata: parcurgereAutomata)) {
+            guard parcurgereAutomata else { return }
+            let paginaProgramata = paginaActiva
             progresActiv = 0
             withAnimation(.linear(duration: 5)) {
                 progresActiv = 1
             }
 
             do {
-                try await Task.sleep(nanoseconds: 5_000_000_000)
+                try await Task.sleep(for: .seconds(5))
             } catch {
                 return
             }
 
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, paginaActiva == paginaProgramata else { return }
             treciLaUrmatorulSlide()
+        }
+    }
+
+    @ViewBuilder
+    private var butonUrmatorulSlide: some View {
+        let buton = Button {
+            FeedbackHabitQuest.reda(.selectie, activ: vibratiiActive)
+            treciLaUrmatorulSlide()
+        } label: {
+            Image(systemName: "arrow.right")
+                .font(TipografieHabitQuest.subtitlu.weight(.semibold))
+                .frame(minWidth: SpatiiHabitQuest.zonaInteractivaMinima,
+                       minHeight: SpatiiHabitQuest.zonaInteractivaMinima)
+        }
+        .buttonBorderShape(.circle)
+        .tint(culori.actiune)
+        .foregroundStyle(culori.textPeAccent)
+        .accessibilityLabel(paginaActiva == slideuri.count - 1
+                            ? "Continuă la autentificare" : "Următorul slide")
+
+        if #available(iOS 26, *) {
+            buton.buttonStyle(.glassProminent)
+        } else {
+            buton.buttonStyle(.borderedProminent)
         }
     }
 
     private func treciLaUrmatorulSlide() {
         if paginaActiva < slideuri.count - 1 {
-            paginaActiva += 1
+            withAnimation(parcurgereAutomata ? MiscareHabitQuest.scurta : nil) {
+                paginaActiva += 1
+            }
         } else {
-            deschideAutentificarea()
+            incheieOnboarding()
         }
+    }
+
+    private func incheieOnboarding() {
+        guard !aIncheiat else { return }
+        aIncheiat = true
+        deschideAutentificarea()
     }
 }

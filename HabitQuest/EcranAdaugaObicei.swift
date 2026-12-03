@@ -17,7 +17,9 @@ struct EcranAdaugaObicei: View {
     let gestionar: GestionarObiceiuri
     let obiceiID: UUID?
 
+    @Environment(\.culoriHabitQuest) private var culori
     @Environment(\.dismiss) private var inchide
+    @AppStorage("vibratiiActive") private var vibratiiActive = true
     @FocusState private var campFocalizat: CampFormular?
     @State private var nume = ""
     @State private var obiectivText = "30"
@@ -62,16 +64,23 @@ struct EcranAdaugaObicei: View {
 
     var body: some View {
         Form {
-            Section("Obicei") {
+            Section {
                 TextField("Numele obiceiului", text: $nume)
                     .textInputAutocapitalization(.sentences)
                     .submitLabel(.done)
                     .focused($campFocalizat, equals: .nume)
                     .accessibilityIdentifier("camp-nume-obicei")
+            } header: {
+                Text("Obicei")
+            } footer: {
+                if eroareValidare == .numePreaLung {
+                    mesajValidare("Numele poate avea cel mult 60 de caractere.")
+                }
             }
+            .listRowBackground(culori.suprafataSecundara)
 
             Section {
-                TextField("Valoare", text: $obiectivText)
+                TextField("Valoarea obiectivului", text: $obiectivText)
                     .keyboardType(.numberPad)
                     .focused($campFocalizat, equals: .obiectiv)
                     .accessibilityIdentifier("camp-obiectiv-obicei")
@@ -81,31 +90,36 @@ struct EcranAdaugaObicei: View {
                         Text(optiune.titlu).tag(optiune)
                     }
                 }
-                .pickerStyle(.segmented)
+                .pickerStyle(.menu)
             } header: {
                 Text("Obiectiv per completare")
             } footer: {
-                Text("O completare înregistrează atingerea obiectivului o dată.")
+                if eroareValidare == .obiectivInvalid {
+                    mesajValidare("Introdu o valoare validă pentru unitatea selectată.")
+                } else {
+                    Text("O completare înregistrează atingerea obiectivului o dată.")
+                        .foregroundStyle(culori.textSecundar)
+                }
             }
+            .listRowBackground(culori.suprafataSecundara)
 
             Section("Frecvență") {
                 Picker("Frecvență", selection: $tipFrecventa) {
                     Text("Zilnic").tag(TipFrecventaSelectata.zilnica)
                     Text("Săptămânal").tag(TipFrecventaSelectata.saptamanala)
                 }
-                .pickerStyle(.segmented)
+                .pickerStyle(.menu)
 
                 if tipFrecventa == .saptamanala {
                     Stepper(value: $sesiuniPeSaptamana, in: 1...7) {
-                        Text("\(sesiuniPeSaptamana) sesiuni pe săptămână")
+                        Text(sesiuniPeSaptamana == 1 ? "O sesiune pe săptămână" : "\(sesiuniPeSaptamana) sesiuni pe săptămână")
                     }
                 }
             }
+            .listRowBackground(culori.suprafataSecundara)
         }
-        .scrollContentBackground(.hidden)
-        .background(CuloriHabitQuest.fundalPrincipal)
-        .tint(CuloriHabitQuest.actiune)
-        .presentationBackground(CuloriHabitQuest.fundalPrincipal)
+        .fundalListaHabitQuest()
+        .presentationBackground(culori.fundalPrincipal)
         .navigationTitle(obiceiID == nil ? "Obicei nou" : "Editează obiceiul")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -123,14 +137,13 @@ struct EcranAdaugaObicei: View {
                 Button("Gata") { campFocalizat = nil }
             }
         }
-        .alert("Obiceiul nu a putut fi salvat", isPresented: Binding(
-            get: { eroareAfisata != nil },
-            set: { if !$0 { eroareAfisata = nil } }
-        )) {
-            Button("OK") { eroareAfisata = nil }
-        } message: {
-            Text(eroareAfisata ?? "Încearcă din nou.")
-        }
+        .alertaOperatie("Obiceiul nu a putut fi salvat", mesaj: $eroareAfisata)
+    }
+
+    private func mesajValidare(_ mesaj: LocalizedStringKey) -> some View {
+        Label(mesaj, systemImage: "exclamationmark.circle")
+            .font(TipografieHabitQuest.detaliu)
+            .foregroundStyle(culori.eroare)
     }
 
     private func salveazaObiceiul() {
@@ -157,8 +170,10 @@ struct EcranAdaugaObicei: View {
     private func trateazaRezultatul<T>(_ rezultat: Result<T, EroareOperatieObicei>) {
         switch rezultat {
         case .success:
+            FeedbackHabitQuest.reda(.succes, activ: vibratiiActive)
             inchide()
         case .failure(let eroare):
+            FeedbackHabitQuest.reda(.eroare, activ: vibratiiActive)
             eroareAfisata = mesaj(pentru: eroare)
             gestionar.curataMesajulDeEroare()
         }

@@ -8,13 +8,15 @@ struct SlideBunVenit: Identifiable {
 }
 
 struct ContinutSlideBunVenit: View {
+    @Environment(\.culoriHabitQuest) private var culori
+
     let slide: SlideBunVenit
 
     var body: some View {
         GeometryReader { geometrie in
             let dimensiuneImagine = min(
                 min(geometrie.size.height * 0.44, 380),
-                geometrie.size.width - 56
+                max(0, geometrie.size.width - SpatiiHabitQuest.margineEcran * 2)
             )
 
             ScrollView {
@@ -27,31 +29,32 @@ struct ContinutSlideBunVenit: View {
                         .frame(width: dimensiuneImagine * 1122 / 1402, height: dimensiuneImagine)
                         .accessibilityHidden(true)
 
-                    VStack(spacing: 12) {
+                    VStack(spacing: SpatiiHabitQuest.normal) {
                         Text(slide.titlu)
-                            .font(.title2.weight(.bold))
-                            .foregroundStyle(CuloriHabitQuest.textPrincipal)
+                            .font(TipografieHabitQuest.titlu)
+                            .foregroundStyle(culori.textPrincipal)
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityAddTraits(.isHeader)
 
                         Text(slide.descriere)
-                            .font(.body)
-                            .foregroundStyle(CuloriHabitQuest.textSecundar)
+                            .font(TipografieHabitQuest.corp)
+                            .foregroundStyle(culori.textSecundar)
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
                             .lineSpacing(3)
                     }
-                    .padding(.top, 12)
+                    .padding(.top, SpatiiHabitQuest.normal)
 
                     Spacer(minLength: 0)
                 }
                 .frame(maxWidth: .infinity)
-                .padding(.horizontal, 28)
+                .padding(.horizontal, SpatiiHabitQuest.margineEcran)
                 .frame(minHeight: geometrie.size.height)
             }
             .scrollIndicators(.hidden)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(CuloriHabitQuest.fundalPrincipal)
+        .background(culori.fundalPrincipal)
     }
 }

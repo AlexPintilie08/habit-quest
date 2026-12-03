@@ -10,6 +10,8 @@ private enum FilaAcasa: Hashable {
 }
 
 struct EcranAcasa: View {
+    @Environment(\.culoriHabitQuest) private var culori
+
     @State private var filaSelectata = FilaAcasa.today
     @State private var gestionarObiceiuri = GestionarObiceiuri()
 
@@ -26,8 +28,6 @@ struct EcranAcasa: View {
             NavigationStack {
                 paginaSat
                     .navigationTitle("Sat")
-                    .toolbarBackground(CuloriHabitQuest.fundalPrincipal, for: .navigationBar)
-                    .toolbarBackground(.visible, for: .navigationBar)
             }
                 .tabItem {
                     Label(
@@ -60,10 +60,10 @@ struct EcranAcasa: View {
                 }
                 .tag(FilaAcasa.character)
 
-            EcranSetari()
+            EcranSetari(gestionar: gestionarObiceiuri)
                 .tabItem {
                     Label(
-                        "Setari",
+                        "Setări",
                         systemImage: filaSelectata == .setari ? "gearshape.fill" : "gearshape"
                     )
                 }
@@ -72,20 +72,20 @@ struct EcranAcasa: View {
         .animation(nil, value: filaSelectata == .character)
         .tint(
             filaSelectata == .journey
-                ? CuloriHabitQuest.accentChihlimbar
-                : CuloriHabitQuest.actiune
+                ? culori.accentChihlimbar
+                : culori.actiune
         )
-        .background(CuloriHabitQuest.fundalPrincipal.ignoresSafeArea())
+        .background(culori.fundalPrincipal.ignoresSafeArea())
     }
 
     private var paginaSat: some View {
         GeometryReader { geometrie in
             let inaltimeImagine = min(
                 min(geometrie.size.height * 0.48, 360),
-                (geometrie.size.width - 48) * 1402 / 1122
+                max(0, geometrie.size.width - SpatiiHabitQuest.margineEcran * 2) * 1402 / 1122
             )
 
-            VStack(spacing: 16) {
+            VStack(spacing: SpatiiHabitQuest.sectiune) {
                 Spacer(minLength: 0)
 
                 Image("IlustratieSatPastoral")
@@ -95,24 +95,25 @@ struct EcranAcasa: View {
                     .accessibilityHidden(true)
 
                 Text("Aici va creste satul tau")
-                    .font(.title3)
-                    .foregroundStyle(CuloriHabitQuest.textSecundar)
+                    .font(TipografieHabitQuest.subtitlu)
+                    .foregroundStyle(culori.textSecundar)
                     .multilineTextAlignment(.center)
-                    .padding(.horizontal, 24)
+                    .padding(.horizontal, SpatiiHabitQuest.margineEcran)
+                    .fixedSize(horizontal: false, vertical: true)
 
                 Spacer(minLength: 0)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(CuloriHabitQuest.fundalPrincipal)
+            .background(culori.fundalPrincipal)
         }
     }
 
     private var paginaJourney: some View {
-        ContentUnavailableView(
+        StareContinut(
             "Harta va aparea aici",
-            systemImage: "map"
+            pictograma: "map"
         )
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(CuloriHabitQuest.fundalPrincipal)
+        .background(culori.fundalPrincipal)
     }
 }

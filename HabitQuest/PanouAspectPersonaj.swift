@@ -1,6 +1,10 @@
 import SwiftUI
 
 struct PanouAspectPersonaj: View {
+    @Environment(\.culoriHabitQuest) private var culori
+    @Environment(\.dynamicTypeSize) private var marimeText
+    @AppStorage("vibratiiActive") private var vibratiiActive = true
+
     @Binding private var personaj: Personaj
     @State private var ciorna: Personaj
     @State private var categorie = CategoriaPersonalizare.corp
@@ -29,7 +33,9 @@ struct PanouAspectPersonaj: View {
                         animatiePermisa: animatiePermisa,
                         incadrare: categorie.incadrare
                     )
-                    .frame(height: min(max(geometrie.size.height * 0.31, 170), 270))
+                    .frame(height: marimeText.isAccessibilitySize
+                           ? min(geometrie.size.height * 0.22, 170)
+                           : min(max(geometrie.size.height * 0.31, 170), 270))
                     .frame(maxWidth: .infinity)
 
                     categorii
@@ -39,13 +45,13 @@ struct PanouAspectPersonaj: View {
                     ScrollView {
                         continutCategorie
                             .frame(maxWidth: 600, alignment: .leading)
-                            .padding(.horizontal, 20)
-                            .padding(.vertical, 16)
+                            .padding(.horizontal, SpatiiHabitQuest.margineEcran)
+                            .padding(.vertical, SpatiiHabitQuest.sectiune)
                             .frame(maxWidth: .infinity)
                     }
                     .scrollIndicators(.hidden)
                 }
-                .background(CuloriHabitQuest.fundalPrincipal)
+                .background(culori.fundalPrincipal)
             }
             .navigationTitle("Aspect")
             .navigationBarTitleDisplayMode(.inline)
@@ -65,25 +71,27 @@ struct PanouAspectPersonaj: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents(marimeText.isAccessibilitySize ? [.large] : [.medium, .large])
         .presentationDragIndicator(.visible)
     }
 
     private var categorii: some View {
         ScrollView(.horizontal) {
-            HStack(spacing: 20) {
+            HStack(spacing: SpatiiHabitQuest.sectiune) {
                 ForEach(CategoriaPersonalizare.allCases) { optiune in
                     Button {
                         categorie = optiune
                     } label: {
                         Text(optiune.titlu)
-                            .font(.subheadline.weight(categorie == optiune ? .semibold : .regular))
-                            .foregroundStyle(categorie == optiune ? .primary : .secondary)
-                            .padding(.vertical, 13)
+                            .font(TipografieHabitQuest.secundar.weight(categorie == optiune ? .semibold : .regular))
+                            .foregroundStyle(categorie == optiune ? culori.textPrincipal : culori.textSecundar)
+                            .padding(.vertical, SpatiiHabitQuest.normal)
+                            .frame(minHeight: SpatiiHabitQuest.zonaInteractivaMinima)
+                            .contentShape(Rectangle())
                             .overlay(alignment: .bottom) {
                                 if categorie == optiune {
                                     Capsule()
-                                        .fill(CuloriHabitQuest.albastruInteractiune)
+                                        .fill(culori.actiune)
                                         .frame(height: 3)
                                 }
                             }
@@ -92,10 +100,10 @@ struct PanouAspectPersonaj: View {
                     .accessibilityAddTraits(categorie == optiune ? .isSelected : [])
                 }
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, SpatiiHabitQuest.margineEcran)
         }
         .scrollIndicators(.hidden)
-        .background(CuloriHabitQuest.fundalPrincipal)
+        .background(culori.fundalPrincipal)
     }
 
     @ViewBuilder
@@ -123,15 +131,15 @@ struct PanouAspectPersonaj: View {
     }
 
     private var continutCorp: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: SpatiiHabitQuest.sectiune) {
             stare(
                 .pregatitaPentruViitor,
                 mesaj: "Aspectul și înălțimea se salvează, dar nu schimbă previzualizarea."
             )
 
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: SpatiiHabitQuest.normal) {
                 Text("Prezentare")
-                    .font(.headline)
+                    .font(TipografieHabitQuest.accent)
 
                 Picker("Prezentare", selection: $ciorna.gen) {
                     Text("Băiat").tag(GenPersonaj.masculin)
@@ -142,12 +150,12 @@ struct PanouAspectPersonaj: View {
 
             LabeledContent("Tip de corp", value: "Ilustrația actuală")
 
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: SpatiiHabitQuest.compact) {
                 HStack {
                     Text("Înălțime")
                     Spacer()
                     Text("\(Int(ciorna.trasaturi.inaltime * 100))%")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(culori.textSecundar)
                         .monospacedDigit()
                 }
 
@@ -159,7 +167,7 @@ struct PanouAspectPersonaj: View {
     }
 
     private var continutPiele: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: SpatiiHabitQuest.sectiune) {
             stare(
                 .pregatitaPentruViitor,
                 mesaj: "Nuanța aleasă se salvează, dar nu schimbă previzualizarea."
@@ -173,7 +181,7 @@ struct PanouAspectPersonaj: View {
             .pickerStyle(.segmented)
 
             Text("\(CatalogPersonalizare.culoriPiele(pentru: subtonPiele).count) nuanțe · \(subtonPiele.titlu)")
-                .font(.subheadline.weight(.medium))
+                .font(TipografieHabitQuest.secundar.weight(.medium))
 
             grila(
                 CatalogPersonalizare.culoriPiele(pentru: subtonPiele),
@@ -187,18 +195,18 @@ struct PanouAspectPersonaj: View {
     }
 
     private var continutPar: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: SpatiiHabitQuest.sectiune) {
             stare(
                 .functionala,
                 mesaj: "Paleta schimbă nuanța părului din previzualizare. Forma coafurii rămâne aceeași."
             )
 
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: SpatiiHabitQuest.compact) {
                 Text("Coafuri")
-                    .font(.headline)
+                    .font(TipografieHabitQuest.accent)
 
                 Text("Coafura nu poate fi schimbată încă.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(culori.textSecundar)
             }
 
             Picker("Familie de culori", selection: $familiePar) {
@@ -209,7 +217,7 @@ struct PanouAspectPersonaj: View {
             .pickerStyle(.menu)
 
             Text("\(CatalogPersonalizare.culoriPar(pentru: familiePar).count) nuanțe · \(familiePar.titlu)")
-                .font(.subheadline.weight(.medium))
+                .font(TipografieHabitQuest.secundar.weight(.medium))
 
             grila(
                 CatalogPersonalizare.culoriPar(pentru: familiePar),
@@ -228,17 +236,17 @@ struct PanouAspectPersonaj: View {
     }
 
     private var continutOchi: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: SpatiiHabitQuest.sectiune) {
             stare(
                 .pregatitaPentruViitor,
                 mesaj: "Culoarea se salvează, dar nu schimbă previzualizarea."
             )
 
             Text("Forma ochilor")
-                .font(.headline)
+                .font(TipografieHabitQuest.accent)
 
             Text("Formele ochilor nu sunt disponibile încă.")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(culori.textSecundar)
 
             Picker("Paleta", selection: $familieOchi) {
                 ForEach(FamilieCuloareOchi.allCases) { familie in
@@ -248,7 +256,7 @@ struct PanouAspectPersonaj: View {
             .pickerStyle(.segmented)
 
             Text("\(CatalogPersonalizare.culoriOchi(pentru: familieOchi).count) culori · \(familieOchi.titlu)")
-                .font(.subheadline.weight(.medium))
+                .font(TipografieHabitQuest.secundar.weight(.medium))
 
             grila(
                 CatalogPersonalizare.culoriOchi(pentru: familieOchi),
@@ -262,7 +270,7 @@ struct PanouAspectPersonaj: View {
     }
 
     private var continutCuloriEchipament: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: SpatiiHabitQuest.sectiune) {
             stare(
                 .functionala,
                 mesaj: "Culoarea principală schimbă nuanța lamei din previzualizare. Culorile secundară și accent nu schimbă încă aspectul."
@@ -290,7 +298,7 @@ struct PanouAspectPersonaj: View {
             .pickerStyle(.menu)
 
             Text("\(CatalogPersonalizare.culoriEchipament(pentru: familieEchipament).count) culori · \(familieEchipament.titlu)")
-                .font(.subheadline.weight(.medium))
+                .font(TipografieHabitQuest.secundar.weight(.medium))
 
             grila(
                 CatalogPersonalizare.culoriEchipament(pentru: familieEchipament),
@@ -302,8 +310,8 @@ struct PanouAspectPersonaj: View {
             ColorPicker("Reglaj fin", selection: bindingPentruEchipament, supportsOpacity: false)
 
             Text("Aceeași paletă este folosită pentru toate piesele de echipament.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+                .font(TipografieHabitQuest.detaliu)
+                .foregroundStyle(culori.textSecundar)
         }
     }
 
@@ -383,21 +391,21 @@ struct PanouAspectPersonaj: View {
     }
 
     private func stare(_ stare: StarePersonalizare, mesaj: String) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: SpatiiHabitQuest.compact) {
             Label(stare.titlu, systemImage: stare.simbol)
-                .font(.subheadline.weight(.semibold))
+                .font(TipografieHabitQuest.secundar.weight(.semibold))
+                .foregroundStyle(stare == .functionala ? culori.progres : culori.avertisment)
 
             Text(mesaj)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+                .font(TipografieHabitQuest.detaliu)
+                .foregroundStyle(culori.textSecundar)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func continutIndisponibil(mesaj: String) -> some View {
         stare(.indisponibila, mesaj: mesaj)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.vertical, 8)
+            .padding(.vertical, SpatiiHabitQuest.compact)
     }
 
     private func grila(
@@ -406,15 +414,21 @@ struct PanouAspectPersonaj: View {
         laSelectie: @escaping (CodCuloare) -> Void
     ) -> some View {
         LazyVGrid(
-            columns: [GridItem(.adaptive(minimum: 44), spacing: 8)],
+            columns: [
+                GridItem(.adaptive(minimum: SpatiiHabitQuest.zonaInteractivaMinima),
+                         spacing: SpatiiHabitQuest.compact)
+            ],
             alignment: .leading,
-            spacing: 8
+            spacing: SpatiiHabitQuest.compact
         ) {
             ForEach(optiuni) { optiune in
                 ButonCuloarePersonaj(
                     optiune: optiune,
                     esteSelectata: optiune.culoare == selectata
                 ) {
+                    if optiune.culoare != selectata {
+                        FeedbackHabitQuest.reda(.selectie, activ: vibratiiActive)
+                    }
                     laSelectie(optiune.culoare)
                 }
             }
@@ -439,6 +453,8 @@ private enum CanalCuloareEchipament: String, CaseIterable, Identifiable {
 }
 
 private struct ButonCuloarePersonaj: View {
+    @Environment(\.culoriHabitQuest) private var culori
+
     let optiune: OptiuneCuloarePersonaj
     let esteSelectata: Bool
     let actiune: () -> Void
@@ -451,17 +467,21 @@ private struct ButonCuloarePersonaj: View {
                 .overlay {
                     if esteSelectata {
                         Image(systemName: "checkmark")
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(.primary)
-                            .shadow(color: .white.opacity(0.8), radius: 1)
+                            .font(TipografieHabitQuest.detaliu.weight(.bold))
+                            .foregroundStyle(culori.textPrincipal)
+                            .padding(SpatiiHabitQuest.mic)
+                            .background(culori.fundalPrincipal, in: Circle())
                     }
                 }
-                .padding(7)
+                .padding((SpatiiHabitQuest.zonaInteractivaMinima - 30) / 2)
                 .overlay {
                     Circle()
-                        .strokeBorder(esteSelectata ? Color.primary : Color.secondary.opacity(0.35), lineWidth: esteSelectata ? 2 : 1)
+                        .strokeBorder(
+                            esteSelectata ? culori.actiune : culori.textSecundar.opacity(0.35),
+                            lineWidth: esteSelectata ? 2 : 1
+                        )
                 }
-                .frame(width: 44, height: 44)
+                .frame(width: SpatiiHabitQuest.zonaInteractivaMinima, height: SpatiiHabitQuest.zonaInteractivaMinima)
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)

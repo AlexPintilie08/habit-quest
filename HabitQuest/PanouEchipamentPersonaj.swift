@@ -1,6 +1,9 @@
 import SwiftUI
 
 struct PanouEchipamentPersonaj: View {
+    @Environment(\.culoriHabitQuest) private var culori
+    @Environment(\.dynamicTypeSize) private var marimeText
+
     @Binding var personaj: Personaj
     @Environment(\.dismiss) private var inchide
     @State private var slotSelectat: SlotEchipament?
@@ -20,29 +23,37 @@ struct PanouEchipamentPersonaj: View {
                             Button {
                                 slotSelectat = slot
                             } label: {
-                                HStack(spacing: 12) {
-                                    Label(slot.titlu, systemImage: slot.simbol)
-                                        .foregroundStyle(.primary)
+                                HStack(spacing: SpatiiHabitQuest.normal) {
+                                    let asezare = marimeText.isAccessibilitySize
+                                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: SpatiiHabitQuest.compact))
+                                        : AnyLayout(HStackLayout(spacing: SpatiiHabitQuest.compact))
 
-                                    Spacer(minLength: 8)
+                                    asezare {
+                                        Label(slot.titlu, systemImage: slot.simbol)
+                                            .foregroundStyle(culori.textPrincipal)
+                                            .frame(maxWidth: .infinity, alignment: .leading)
 
-                                    Text(numeEchipat(in: slot))
-                                        .font(.subheadline)
-                                        .foregroundStyle(.secondary)
-                                        .lineLimit(1)
+                                        Text(numeEchipat(in: slot))
+                                            .font(TipografieHabitQuest.secundar)
+                                            .foregroundStyle(culori.textSecundar)
+                                    }
 
                                     Image(systemName: "chevron.right")
-                                        .font(.caption.weight(.semibold))
-                                        .foregroundStyle(.tertiary)
+                                        .font(TipografieHabitQuest.detaliu.weight(.semibold))
+                                        .foregroundStyle(culori.textSecundar)
+                                        .accessibilityHidden(true)
                                 }
+                                .frame(minHeight: SpatiiHabitQuest.zonaInteractivaMinima)
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                             .accessibilityHint("Deschide obiectele disponibile pentru \(slot.titlu)")
+                            .listRowBackground(culori.suprafataSecundara)
                         }
                     }
                 }
             }
+            .fundalListaHabitQuest()
             .navigationTitle("Echipament")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

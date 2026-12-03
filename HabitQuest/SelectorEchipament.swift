@@ -2,10 +2,13 @@ import SwiftUI
 import UIKit
 
 struct SelectorEchipament: View {
+    @Environment(\.culoriHabitQuest) private var culori
+    @AppStorage("vibratiiActive") private var vibratiiActive = true
+
     let slot: SlotEchipament
     let personaj: Personaj
-    let laEchipare: (DefinitieEchipament) -> Void
-    let laDezechipare: () -> Void
+    let laEchipare: (DefinitieEchipament) -> Bool
+    let laDezechipare: () -> Bool
 
     @Environment(\.dismiss) private var inchide
 
@@ -26,11 +29,12 @@ struct SelectorEchipament: View {
 
                 Section("Obiecte disponibile") {
                     if obiecteDisponibile.isEmpty {
-                        ContentUnavailableView(
+                        StareContinut(
                             "Niciun obiect disponibil",
-                            systemImage: slot.simbol,
-                            description: Text(mesajGol)
+                            pictograma: slot.simbol,
+                            mesaj: mesajGol
                         )
+                        .listRowBackground(culori.suprafataSecundara)
                     } else {
                         ForEach(obiecteDisponibile) { obiect in
                             butonObiect(obiect)
@@ -41,14 +45,16 @@ struct SelectorEchipament: View {
                 if slot.permiteDezechipare, obiectEchipat != nil {
                     Section {
                         Button("Dezechipeaza", role: .destructive) {
-                            laDezechipare()
+                            if laDezechipare() {
+                                FeedbackHabitQuest.reda(.succes, activ: vibratiiActive)
+                            }
                             inchide()
                         }
+                        .listRowBackground(culori.suprafataSecundara)
                     }
                 }
             }
-            .scrollContentBackground(.hidden)
-            .background(CuloriHabitQuest.fundalPrincipal)
+            .fundalListaHabitQuest()
             .navigationTitle(slot.titlu)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -74,18 +80,20 @@ struct SelectorEchipament: View {
         let selectat = obiectEchipat?.identificatorObiect == obiect.id
 
         return Button {
-            laEchipare(obiect)
+            if laEchipare(obiect), !selectat {
+                FeedbackHabitQuest.reda(.succes, activ: vibratiiActive)
+            }
             inchide()
         } label: {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: SpatiiHabitQuest.normal) {
+                VStack(alignment: .leading, spacing: SpatiiHabitQuest.compact) {
                     Text(obiect.nume)
-                        .foregroundStyle(.primary)
+                        .foregroundStyle(culori.textPrincipal)
 
                     if !arePrevizualizare(obiect) {
                         Label("Previzualizare indisponibila", systemImage: "eye.slash")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .font(TipografieHabitQuest.detaliu)
+                            .foregroundStyle(culori.textSecundar)
                     }
                 }
 
@@ -94,13 +102,16 @@ struct SelectorEchipament: View {
                 if selectat {
                     Image(systemName: "checkmark")
                         .fontWeight(.semibold)
-                        .foregroundStyle(.tint)
+                        .foregroundStyle(culori.actiune)
+                        .accessibilityHidden(true)
                 }
             }
+            .frame(minHeight: SpatiiHabitQuest.zonaInteractivaMinima)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selectat ? .isSelected : [])
+        .listRowBackground(culori.suprafataSecundara)
     }
 
     private func arePrevizualizare(_ obiect: DefinitieEchipament) -> Bool {
@@ -111,6 +122,8 @@ struct SelectorEchipament: View {
 }
 
 private struct SectiuneEchipat: View {
+    @Environment(\.culoriHabitQuest) private var culori
+
     let obiect: ObiectEchipat
 
     private var definitie: DefinitieEchipament? {
@@ -119,16 +132,18 @@ private struct SectiuneEchipat: View {
 
     var body: some View {
         Section("Echipat acum") {
-            VStack(alignment: .leading, spacing: 5) {
+            VStack(alignment: .leading, spacing: SpatiiHabitQuest.compact) {
                 Text(definitie?.nume ?? "Obiect indisponibil")
+                    .foregroundStyle(culori.textPrincipal)
 
                 if let definitie,
                    !definitie.asseturiVizuale.contains(where: { UIImage(named: $0.identificator) != nil }) {
                     Label("Previzualizare indisponibila", systemImage: "eye.slash")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(TipografieHabitQuest.detaliu)
+                        .foregroundStyle(culori.textSecundar)
                 }
             }
+            .listRowBackground(culori.suprafataSecundara)
         }
     }
 }

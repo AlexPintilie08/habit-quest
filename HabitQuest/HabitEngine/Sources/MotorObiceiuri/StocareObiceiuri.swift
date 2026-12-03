@@ -5,6 +5,10 @@ public protocol DepozitObiceiuri {
     func salveaza(_ stare: StareObiceiuri) throws
 }
 
+public enum EroareCopieObiceiuri: Error {
+    case continutInvalid
+}
+
 public struct StocareObiceiuriJSON: DepozitObiceiuri {
     private let fisier: URL
 
@@ -25,10 +29,7 @@ public struct StocareObiceiuriJSON: DepozitObiceiuri {
             return StareObiceiuri()
         }
 
-        let date = try Data(contentsOf: fisier)
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        return try decoder.decode(StareObiceiuri.self, from: date)
+        return try Self.decodifica(Data(contentsOf: fisier))
     }
 
     public func salveaza(_ stare: StareObiceiuri) throws {
@@ -37,10 +38,55 @@ public struct StocareObiceiuriJSON: DepozitObiceiuri {
             withIntermediateDirectories: true
         )
 
+        try Self.codifica(stare).write(to: fisier, options: .atomic)
+    }
+
+    public static func pregatesteImportul(_ date: Data) throws -> StareObiceiuri {
+        guard let stare = try? decodifica(date) else {
+            throw EroareCopieObiceiuri.continutInvalid
+        }
+        try valideazaCopia(stare)
+        return stare
+    }
+
+    static func codifica(_ stare: StareObiceiuri) throws -> Data {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.sortedKeys]
-        let date = try encoder.encode(stare)
-        try date.write(to: fisier, options: .atomic)
+        return try encoder.encode(stare)
+    }
+
+    static func valideazaCopia(_ stare: StareObiceiuri) throws {
+        let identificatori = Set(stare.obiceiuri.map(\.id))
+        var completariUnice = Set<String>()
+
+        guard identificatori.count == stare.obiceiuri.count,
+              stare.obiceiuri.allSatisfy({ obicei in
+                  obicei.nume == Obicei.numeCuratat(obicei.nume) &&
+                      Obicei.valideaza(
+                          nume: obicei.nume,
+                          obiectiv: obicei.obiectiv,
+                          unitate: obicei.unitate,
+                          frecventa: obicei.frecventa
+                      ) == nil
+              }),
+              stare.completari.allSatisfy({ completare in
+                  let zi = completare.zi
+                  return identificatori.contains(completare.obiceiID) &&
+                      completariUnice.insert(completare.id).inserted &&
+                      (0...10_000).contains(zi.era) &&
+                      (1...10_000).contains(zi.an) &&
+                      (1...13).contains(zi.luna) &&
+                      (1...31).contains(zi.zi)
+              })
+        else {
+            throw EroareCopieObiceiuri.continutInvalid
+        }
+    }
+
+    private static func decodifica(_ date: Data) throws -> StareObiceiuri {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return try decoder.decode(StareObiceiuri.self, from: date)
     }
 }

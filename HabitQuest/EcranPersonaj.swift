@@ -1,6 +1,9 @@
 import SwiftUI
 
 struct EcranPersonaj: View {
+    @Environment(\.culoriHabitQuest) private var culori
+    @Environment(\.dynamicTypeSize) private var marimeText
+
     let esteActiv: Bool
 
     @State private var personaj = StocarePersonaj.incarca()
@@ -16,9 +19,9 @@ struct EcranPersonaj: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 8) {
+            VStack(spacing: SpatiiHabitQuest.compact) {
                 antet
-                    .padding(.top, 8)
+                    .padding(.top, SpatiiHabitQuest.compact)
 
                 Spacer(minLength: 0)
 
@@ -29,14 +32,18 @@ struct EcranPersonaj: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .layoutPriority(1)
 
-                Spacer(minLength: 8)
+                Spacer(minLength: SpatiiHabitQuest.compact)
 
-                HStack(spacing: 12) {
+                let asezare = marimeText.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(spacing: SpatiiHabitQuest.compact))
+                    : AnyLayout(HStackLayout(spacing: SpatiiHabitQuest.normal))
+
+                asezare {
                     Button {
                         afiseazaAspect = true
                     } label: {
                         Label("Aspect", systemImage: "person.crop.circle")
-                            .frame(maxWidth: .infinity)
+                            .frame(maxWidth: .infinity, minHeight: SpatiiHabitQuest.zonaInteractivaMinima)
                     }
                     .buttonStyle(.bordered)
                     .controlSize(.large)
@@ -45,17 +52,17 @@ struct EcranPersonaj: View {
                         afiseazaEchipament = true
                     } label: {
                         Label("Echipament", systemImage: "shield.lefthalf.filled")
-                            .frame(maxWidth: .infinity)
+                            .frame(maxWidth: .infinity, minHeight: SpatiiHabitQuest.zonaInteractivaMinima)
                     }
                     .buttonStyle(.bordered)
                     .controlSize(.large)
                 }
-                .padding(.bottom, 12)
+                .padding(.bottom, SpatiiHabitQuest.normal)
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, SpatiiHabitQuest.margineEcran)
             .frame(maxWidth: 520)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(CuloriHabitQuest.fundalPrincipal)
+            .background(culori.fundalPrincipal)
             .navigationTitle("Character")
             .navigationBarTitleDisplayMode(.inline)
             .sheet(isPresented: $afiseazaAspect) {
@@ -74,21 +81,21 @@ struct EcranPersonaj: View {
     }
 
     private var antet: some View {
-        VStack(spacing: 4) {
-            HStack(spacing: 8) {
+        VStack(spacing: SpatiiHabitQuest.mic) {
+            HStack(spacing: SpatiiHabitQuest.compact) {
                 Text(personaj.nume)
-                    .font(.title2.weight(.semibold))
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .font(TipografieHabitQuest.titlu)
+                    .foregroundStyle(culori.textPrincipal)
+                    .multilineTextAlignment(.center)
+                    .accessibilityAddTraits(.isHeader)
 
                 Button {
                     afiseazaAspect = true
                 } label: {
                     Image(systemName: "pencil")
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 44, height: 44)
+                        .font(TipografieHabitQuest.secundar.weight(.medium))
+                        .foregroundStyle(culori.actiune)
+                        .frame(width: SpatiiHabitQuest.zonaInteractivaMinima, height: SpatiiHabitQuest.zonaInteractivaMinima)
                         .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
@@ -96,8 +103,8 @@ struct EcranPersonaj: View {
             }
 
             Label(personaj.clasa.titlu, systemImage: "shield.lefthalf.filled")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .font(TipografieHabitQuest.secundar)
+                .foregroundStyle(culori.textSecundar)
         }
         .frame(maxWidth: .infinity)
     }

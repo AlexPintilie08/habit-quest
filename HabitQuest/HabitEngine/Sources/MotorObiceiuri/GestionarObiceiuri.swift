@@ -255,6 +255,26 @@ public final class GestionarObiceiuri {
         mesajEroare = nil
     }
 
+    public func exportaCopia() throws -> Data {
+        guard poateModificaDatele else { throw EroareOperatieObicei.persistentaIndisponibila }
+        return try StocareObiceiuriJSON.codifica(stare)
+    }
+
+    public func importaCopia(_ copie: StareObiceiuri) throws {
+        guard poateModificaDatele else { throw EroareOperatieObicei.persistentaIndisponibila }
+        try StocareObiceiuriJSON.valideazaCopia(copie)
+        try salveaza(copie, mesaj: "Copia nu a putut fi salvată. Încearcă din nou.").get()
+    }
+
+    public func reseteazaProgresul() throws {
+        guard poateModificaDatele else { throw EroareOperatieObicei.persistentaIndisponibila }
+        guard !stare.completari.isEmpty else { return }
+
+        var stareNoua = stare
+        stareNoua.completari.removeAll()
+        try salveaza(stareNoua, mesaj: "Progresul nu a putut fi resetat. Încearcă din nou.").get()
+    }
+
     private func eroareOperatie(pentru eroare: EroareValidareObicei) -> EroareOperatieObicei {
         switch eroare {
         case .numeGol: .numeGol
