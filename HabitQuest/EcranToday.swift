@@ -13,6 +13,11 @@ struct EcranToday: View {
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
+            let obiceiuriActive = gestionar.obiceiuriActive
+            let numarCompletateAstazi = obiceiuriActive.filter {
+                gestionar.esteCompletatAstazi($0.id)
+            }.count
+
             VStack(alignment: .leading, spacing: 0) {
                 Text(dataAfisata(context.date))
                     .font(TipografieHabitQuest.secundar)
@@ -24,6 +29,14 @@ struct EcranToday: View {
                 CalendarSaptamanal(
                     zile: zileSaptamanale(pentru: context.date),
                     ziCurenta: context.date
+                )
+                .padding(.horizontal, SpatiiHabitQuest.margineEcran)
+                .padding(.bottom, SpatiiHabitQuest.normal)
+
+                CardProgresZilnic(
+                    obiceiuriCompletate: numarCompletateAstazi,
+                    totalObiceiuri: obiceiuriActive.count,
+                    dateDisponibile: gestionar.poateModificaDatele
                 )
                 .padding(.horizontal, SpatiiHabitQuest.margineEcran)
                 .padding(.bottom, SpatiiHabitQuest.normal)
@@ -40,7 +53,7 @@ struct EcranToday: View {
                         }
                     } else {
                         List {
-                            ForEach(gestionar.obiceiuriActive) { obicei in
+                            ForEach(obiceiuriActive) { obicei in
                                 randObicei(obicei)
                             }
                         }
