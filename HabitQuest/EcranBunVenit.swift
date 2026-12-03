@@ -70,7 +70,7 @@ struct EcranBunVenit: View {
                     }
                     .buttonStyle(.borderedProminent)
                     .controlSize(.large)
-                    .tint(CuloriHabitQuest.albastruInteractiune)
+                    .tint(CuloriHabitQuest.actiune)
                     .clipShape(Circle())
                     .frame(width: 56, height: 56)
                     .accessibilityLabel("Urmatorul slide")

@@ -15,7 +15,7 @@ struct IndicatorPaginare: View {
                                 .fill(Color.secondary.opacity(0.2))
 
                             Capsule()
-                                .fill(CuloriHabitQuest.albastruInteractiune)
+                                .fill(CuloriHabitQuest.actiune)
                                 .frame(width: geometrie.size.width * progres)
                         }
                     }

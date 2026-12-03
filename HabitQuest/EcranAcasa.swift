@@ -73,7 +73,7 @@ struct EcranAcasa: View {
         .tint(
             filaSelectata == .journey
                 ? CuloriHabitQuest.accentChihlimbar
-                : CuloriHabitQuest.albastruInteractiune
+                : CuloriHabitQuest.actiune
         )
         .background(CuloriHabitQuest.fundalPrincipal.ignoresSafeArea())
     }

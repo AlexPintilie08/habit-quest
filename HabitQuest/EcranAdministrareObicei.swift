@@ -73,7 +73,12 @@ struct EcranDetaliiObicei: View {
                     value: "\(obicei.obiectiv) \(obicei.unitate.denumire(pentru: obicei.obiectiv))"
                 )
                 LabeledContent("Frecvență", value: descriereFrecventa(obicei.frecventa))
-                LabeledContent("Stare", value: obicei.esteActiv ? "Activ" : "Arhivat")
+                LabeledContent("Stare") {
+                    Text(obicei.esteActiv ? "Activ" : "Arhivat")
+                        .foregroundStyle(
+                            obicei.esteActiv ? CuloriHabitQuest.progres : .secondary
+                        )
+                }
             }
 
             Section("Progres") {
@@ -93,10 +98,12 @@ struct EcranDetaliiObicei: View {
                         .foregroundStyle(.secondary)
                 } else {
                     ForEach(completari) { completare in
-                        Label(
-                            denumireData(completare.zi),
-                            systemImage: "checkmark.circle"
-                        )
+                        Label {
+                            Text(denumireData(completare.zi))
+                        } icon: {
+                            Image(systemName: "checkmark.circle")
+                                .foregroundStyle(CuloriHabitQuest.progres)
+                        }
                     }
                 }
             }
@@ -129,6 +136,9 @@ struct EcranDetaliiObicei: View {
                 .accessibilityIdentifier("sterge-obicei")
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(CuloriHabitQuest.fundalPrincipal)
+        .tint(CuloriHabitQuest.actiune)
     }
 
     private func descriereFrecventa(_ frecventa: FrecventaObicei) -> String {
@@ -233,16 +243,18 @@ struct EcranObiceiuriArhivate: View {
                             .buttonStyle(.bordered)
                             .accessibilityIdentifier("reactiveaza-\(obicei.id.uuidString)")
                         }
-                        .padding(.vertical, 4)
-                        .listRowBackground(CuloriHabitQuest.fundalPrincipal)
+                        .padding(.vertical, SpatiiHabitQuest.compact / 2)
+                        .listRowBackground(CuloriHabitQuest.suprafataSecundara)
                     }
                 }
                 .listStyle(.insetGrouped)
+                .listRowSpacing(SpatiiHabitQuest.compact)
                 .scrollContentBackground(.hidden)
                 .background(CuloriHabitQuest.fundalPrincipal)
             }
         }
         .navigationTitle("Arhivate")
+        .tint(CuloriHabitQuest.actiune)
         .alert("Modificarea nu a putut fi salvată", isPresented: Binding(
             get: { eroareAfisata != nil },
             set: { if !$0 { eroareAfisata = nil } }

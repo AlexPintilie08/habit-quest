@@ -85,7 +85,7 @@ struct EcranAdaugaObicei: View {
             } header: {
                 Text("Obiectiv per completare")
             } footer: {
-                Text("O completare înseamnă că ai atins obiectivul pentru ziua respectivă.")
+                Text("O completare înregistrează atingerea obiectivului o dată.")
             }
 
             Section("Frecvență") {
@@ -102,6 +102,10 @@ struct EcranAdaugaObicei: View {
                 }
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(CuloriHabitQuest.fundalPrincipal)
+        .tint(CuloriHabitQuest.actiune)
+        .presentationBackground(CuloriHabitQuest.fundalPrincipal)
         .navigationTitle(obiceiID == nil ? "Obicei nou" : "Editează obiceiul")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

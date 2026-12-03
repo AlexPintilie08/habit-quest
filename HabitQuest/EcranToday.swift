@@ -12,15 +12,16 @@ struct EcranToday: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(dataAfisata(context.date))
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 32)
-                    .padding(.top, 8)
-                    .padding(.bottom, 12)
+                    .foregroundStyle(CuloriHabitQuest.textSecundar)
+                    .padding(.horizontal, SpatiiHabitQuest.margineEcran)
+                    .padding(.top, SpatiiHabitQuest.compact)
+                    .padding(.bottom, SpatiiHabitQuest.normal)
 
                 Group {
                     if !gestionar.poateModificaDatele {
                         ContentUnavailableView {
                             Label("Obiceiurile nu sunt disponibile", systemImage: "exclamationmark.icloud")
+                                .foregroundStyle(CuloriHabitQuest.avertisment)
                         } description: {
                             Text(gestionar.mesajEroare ?? "Datele nu au putut fi citite.")
                         } actions: {
@@ -33,7 +34,7 @@ struct EcranToday: View {
                         ContentUnavailableView {
                             Label("Niciun obicei pentru azi", systemImage: "checklist")
                         } description: {
-                            Text("Adaugă un obicei și începe să-ți construiești rutina.")
+                            Text("Începe cu un obicei.")
                         } actions: {
                             Button("Adaugă primul obicei", systemImage: "plus") {
                                 prezintaFormular = true
@@ -47,7 +48,9 @@ struct EcranToday: View {
                             }
                         }
                         .listStyle(.insetGrouped)
+                        .listRowSpacing(SpatiiHabitQuest.compact)
                         .scrollContentBackground(.hidden)
+                        .background(CuloriHabitQuest.fundalPrincipal)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -55,6 +58,7 @@ struct EcranToday: View {
             .background(CuloriHabitQuest.fundalPrincipal)
         }
         .navigationTitle("Astăzi")
+        .tint(CuloriHabitQuest.actiune)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 NavigationLink {
@@ -93,11 +97,11 @@ struct EcranToday: View {
     private func randObicei(_ obicei: Obicei) -> some View {
         let esteCompletat = gestionar.esteCompletatAstazi(obicei.id)
 
-        return HStack(spacing: 14) {
+        return HStack(spacing: SpatiiHabitQuest.normal) {
             NavigationLink {
                 EcranDetaliiObicei(gestionar: gestionar, obiceiID: obicei.id)
             } label: {
-                VStack(alignment: .leading, spacing: 5) {
+                VStack(alignment: .leading, spacing: SpatiiHabitQuest.compact / 2) {
                     Text(obicei.nume)
                         .font(.headline)
                         .foregroundStyle(.primary)
@@ -112,11 +116,6 @@ struct EcranToday: View {
                             .foregroundStyle(.secondary)
                     }
 
-                    if esteCompletat {
-                        Label("Realizat astăzi", systemImage: "checkmark")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -137,9 +136,12 @@ struct EcranToday: View {
                 Image(systemName: esteCompletat ? "checkmark.circle.fill" : "circle")
                     .font(.title2)
                     .foregroundStyle(
-                        esteCompletat ? CuloriHabitQuest.accentChihlimbar : Color.secondary
+                        esteCompletat ? CuloriHabitQuest.progres : Color.secondary
                     )
-                    .frame(width: 44, height: 44)
+                    .frame(
+                        width: SpatiiHabitQuest.zonaInteractivaMinima,
+                        height: SpatiiHabitQuest.zonaInteractivaMinima
+                    )
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -149,8 +151,8 @@ struct EcranToday: View {
             .accessibilityValue(esteCompletat ? "Realizat astăzi" : "Nerealizat")
             .accessibilityIdentifier("completare-\(obicei.id.uuidString)")
         }
-        .padding(.vertical, 7)
-        .listRowBackground(CuloriHabitQuest.fundalPrincipal)
+        .padding(.vertical, SpatiiHabitQuest.compact / 2)
+        .listRowBackground(CuloriHabitQuest.suprafataSecundara)
     }
 
     private func dataAfisata(_ data: Date) -> String {
