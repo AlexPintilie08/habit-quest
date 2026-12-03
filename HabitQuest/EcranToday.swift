@@ -21,6 +21,13 @@ struct EcranToday: View {
                     .padding(.top, SpatiiHabitQuest.compact)
                     .padding(.bottom, SpatiiHabitQuest.normal)
 
+                CalendarSaptamanal(
+                    zile: zileSaptamanale(pentru: context.date),
+                    ziCurenta: context.date
+                )
+                .padding(.horizontal, SpatiiHabitQuest.margineEcran)
+                .padding(.bottom, SpatiiHabitQuest.normal)
+
                 Group {
                     if !gestionar.poateModificaDatele {
                         StareDateObiceiuri(gestionar: gestionar)
@@ -146,6 +153,32 @@ struct EcranToday: View {
                 .day()
                 .month(.wide)
         ).localizedCapitalized
+    }
+
+    private func zileSaptamanale(pentru dataCurenta: Date) -> [ZiProgresSaptamanal] {
+        var calendar = Calendar.autoupdatingCurrent
+        calendar.locale = Locale(identifier: "ro_RO")
+        calendar.firstWeekday = 2
+
+        guard let interval = calendar.dateInterval(of: .weekOfYear, for: dataCurenta) else {
+            return []
+        }
+
+        let stare = gestionar.stare
+        let iduriObiceiuri = Set(stare.obiceiuri.map(\.id))
+
+        return (0..<7).compactMap { index in
+            guard let data = calendar.date(byAdding: .day, value: index, to: interval.start) else {
+                return nil
+            }
+
+            let zi = ZiCalendaristica(data: data, calendar: calendar)
+            let numarCompletari = stare.completari.filter {
+                $0.zi == zi && iduriObiceiuri.contains($0.obiceiID)
+            }.count
+
+            return ZiProgresSaptamanal(data: data, numarCompletari: numarCompletari)
+        }
     }
 }
 
