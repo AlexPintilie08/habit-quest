@@ -16,10 +16,6 @@ struct RandarePersonaj: View {
 
     var body: some View {
         straturi
-            .animation(
-                reduceMotion ? nil : .easeInOut(duration: 0.22),
-                value: incadrare
-            )
     }
 
     private var straturi: some View {
@@ -28,10 +24,6 @@ struct RandarePersonaj: View {
                 ForEach(straturiRandate) { strat in
                     if let imagine = UIImage(named: strat.asset.identificator) {
                         continut(imagine, pentru: strat, dimensiune: geometrie.size)
-                            // Animatorul idle nu trebuie sa animeze frame-urile dependente de geometrie.
-                            .transaction { tranzactie in
-                                tranzactie.animation = nil
-                            }
                     }
                 }
             }
@@ -41,16 +33,24 @@ struct RandarePersonaj: View {
             .onChange(of: geometrie.size) { _, dimensiune in
                 actualizeazaGeometria(dimensiune)
             }
-            .phaseAnimator([false, true]) { continut, faza in
-                continut.offset(y: animatiaIdleEstePermisa && faza ? -1.5 : 0)
-            } animation: { _ in
-                animatiaIdleEstePermisa ? .easeInOut(duration: 2.4) : nil
-            }
             .frame(width: geometrie.size.width, height: geometrie.size.height)
             .scaleEffect(incadrare == .fata ? 2.1 : 1, anchor: .center)
             .offset(y: incadrare == .fata ? geometrie.size.height * 0.74 : 0)
             .frame(width: geometrie.size.width, height: geometrie.size.height)
             .clipped()
+            .animation(
+                reduceMotion ? nil : .easeInOut(duration: 0.22),
+                value: incadrare
+            )
+        }
+        // Nu anima actualizarile geometriei; idle-ul ramane in afara acestei limite.
+        .transaction { tranzactie in
+            tranzactie.animation = nil
+        }
+        .phaseAnimator([false, true]) { continut, faza in
+            continut.offset(y: animatiaIdleEstePermisa && faza ? -1.5 : 0)
+        } animation: { _ in
+            animatiaIdleEstePermisa ? .easeInOut(duration: 2.4) : nil
         }
         .compositingGroup()
         .accessibilityElement(children: .ignore)
@@ -62,12 +62,7 @@ struct RandarePersonaj: View {
 
         guard geometriaEstePregatita != estePregatita else { return }
 
-        var tranzactie = Transaction(animation: nil)
-        tranzactie.disablesAnimations = true
-
-        withTransaction(tranzactie) {
-            geometriaEstePregatita = estePregatita
-        }
+        geometriaEstePregatita = estePregatita
     }
 
     private var straturiRandate: [StratRandat] {
