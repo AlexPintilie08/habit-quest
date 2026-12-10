@@ -276,6 +276,24 @@ public final class MotorProgresie {
 
         let xp = experienta(din: stareNoua)
         let nivel = nivelPentru(xp).nivel
+        if nivel >= 2 {
+            for nivelAtins in 2...nivel {
+                let id = "nivel-recompensa-\(nivelAtins)"
+                guard !stareNoua.recompenseMisiuni.contains(where: { $0.id == id }) else { continue }
+                stareNoua.recompenseMisiuni.append(
+                    RecompensaMisiune(
+                        id: id,
+                        xp: 0,
+                        resurse: ResurseProgresie(
+                            aur: 10 + nivelAtins * 5,
+                            lemn: nivelAtins.isMultiple(of: 3) ? 1 : 0,
+                            piatra: nivelAtins.isMultiple(of: 5) ? 1 : 0
+                        ),
+                        data: data
+                    )
+                )
+            }
+        }
         if nivel >= 5 { stareNoua.realizari.insert("nivel-5") }
         if stareNoua.completariIstoriceMaxime >= 1 { stareNoua.realizari.insert("primii-pasi") }
         if stareNoua.completariIstoriceMaxime >= 10 { stareNoua.realizari.insert("10-completari") }

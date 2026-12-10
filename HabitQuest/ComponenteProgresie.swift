@@ -1,6 +1,38 @@
 import MotorObiceiuri
 import SwiftUI
 
+struct BannerNivelNou: View {
+    let nivel: Int
+    let inchide: () -> Void
+
+    @Environment(\.culoriHabitQuest) private var culori
+
+    var body: some View {
+        HStack(spacing: SpatiiHabitQuest.normal) {
+            Label("Ai ajuns la nivelul \(nivel)", systemImage: "sparkles")
+                .font(TipografieHabitQuest.secundar.weight(.semibold))
+                .foregroundStyle(culori.textPrincipal)
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+            Button(action: inchide) {
+                Image(systemName: "xmark")
+                    .font(TipografieHabitQuest.detaliu.weight(.semibold))
+                    .foregroundStyle(culori.textSecundar)
+                    .frame(width: SpatiiHabitQuest.zonaInteractivaMinima, height: SpatiiHabitQuest.zonaInteractivaMinima)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Închide mesajul de nivel nou")
+        }
+        .padding(.leading, SpatiiHabitQuest.normal)
+        .padding(.vertical, SpatiiHabitQuest.mic)
+        .background(
+            culori.suprafataSecundara,
+            in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+        )
+    }
+}
+
 struct CardAventurierProgresie: View {
     let nume: String
     let raport: RaportProgresie

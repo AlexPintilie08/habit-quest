@@ -6,11 +6,14 @@ struct EcranToday: View {
     let progresie: MotorProgresie
 
     @Environment(\.culoriHabitQuest) private var culori
+    @Environment(\.accessibilityReduceMotion) private var reduceMiscarea
     @AppStorage("vibratiiActive") private var vibratiiActive = true
+    @AppStorage("animatiiActive") private var animatiiActive = true
     @AppStorage("numeErou") private var numeErou = "Aventurier"
     @AppStorage(InitializatorProfilDemo.cheiePreferinta) private var profilDemoObiceiuriInitializate = false
     @State private var prezintaFormular = false
     @State private var eroareAfisata: String?
+    @State private var nivelNouAtins: Int?
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
@@ -50,8 +53,10 @@ struct EcranToday: View {
 
                 if let misiuneAzi = progresie.misiuni.first(where: { $0.id.hasPrefix("zilnica-3-") }) {
                     RandMisiuneProgresie(misiune: misiuneAzi) {
+                        let nivelAnterior = progresie.raport.nivel
                         if progresie.revendicaMisiune(misiuneAzi.id) {
                             FeedbackHabitQuest.reda(.succes, activ: vibratiiActive)
+                            actualizeazaNivel(deLa: nivelAnterior)
                         } else {
                             eroareAfisata = progresie.mesajEroare ?? "Recompensa nu a putut fi revendicată."
                         }
@@ -116,6 +121,20 @@ struct EcranToday: View {
                 progresie.reconciliaza(cu: gestionar.stare, la: context.date)
             }
         }
+        .overlay(alignment: .top) {
+            if let nivelNouAtins {
+                BannerNivelNou(nivel: nivelNouAtins) {
+                    animeaza { self.nivelNouAtins = nil }
+                }
+                .padding(.horizontal, SpatiiHabitQuest.margineEcran)
+                .padding(.top, SpatiiHabitQuest.mic)
+                .transition(
+                    reduceMiscarea
+                        ? .identity
+                        : .move(edge: .top).combined(with: .opacity)
+                )
+            }
+        }
         .navigationTitle("Azi")
         .tint(culori.actiune)
         .toolbar {
@@ -170,17 +189,29 @@ struct EcranToday: View {
     }
 
     private func gestioneazaCompletarea(_ obicei: Obicei, esteCompletat: Bool) {
+        let nivelAnterior = progresie.raport.nivel
         let salvat = gestionar.seteazaCompletarea(
             pentru: obicei.id,
             esteCompletat: !esteCompletat
         )
         if salvat {
+            progresie.reconciliaza(cu: gestionar.stare)
+            actualizeazaNivel(deLa: nivelAnterior)
             FeedbackHabitQuest.reda(esteCompletat ? .selectie : .succes, activ: vibratiiActive)
         } else {
             FeedbackHabitQuest.reda(.eroare, activ: vibratiiActive)
             eroareAfisata = gestionar.mesajEroare ?? "Completarea nu a putut fi salvată."
             gestionar.curataMesajulDeEroare()
         }
+    }
+
+    private func animeaza(_ actiune: () -> Void) {
+        withAnimation(animatiiActive && !reduceMiscarea ? .easeInOut(duration: 0.2) : nil, actiune)
+    }
+
+    private func actualizeazaNivel(deLa nivelAnterior: Int) {
+        guard progresie.raport.nivel > nivelAnterior else { return }
+        animeaza { nivelNouAtins = progresie.raport.nivel }
     }
 
     private func initializeazaProfilulDemo() {

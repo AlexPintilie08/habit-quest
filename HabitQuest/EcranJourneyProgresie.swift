@@ -9,6 +9,7 @@ struct EcranJourneyProgresie: View {
     @AppStorage("animatiiActive") private var animatiiActive = true
     @AppStorage("vibratiiActive") private var vibratiiActive = true
     @State private var eroareRecompensa = false
+    @State private var nivelNouAtins: Int?
 
     var body: some View {
         ScrollView {
@@ -23,14 +24,18 @@ struct EcranJourneyProgresie: View {
                 }
 
                 HartaJourneyProgresie(regiuni: progresie.regiuni) { id in
+                    let nivelAnterior = progresie.raport.nivel
                     if progresie.exploreazaRegiunea(id) {
                         FeedbackHabitQuest.reda(.succes, activ: vibratiiActive)
+                        actualizeazaNivel(deLa: nivelAnterior)
                     }
                 }
 
                 ListaMisiuniProgresie(misiuni: progresie.misiuni) { id in
+                    let nivelAnterior = progresie.raport.nivel
                     if progresie.revendicaMisiune(id) {
                         FeedbackHabitQuest.reda(.succes, activ: vibratiiActive)
+                        actualizeazaNivel(deLa: nivelAnterior)
                     } else {
                         eroareRecompensa = true
                     }
@@ -42,12 +47,35 @@ struct EcranJourneyProgresie: View {
             .frame(maxWidth: .infinity)
         }
         .background(culori.fundalPrincipal.ignoresSafeArea())
+        .overlay(alignment: .top) {
+            if let nivelNouAtins {
+                BannerNivelNou(nivel: nivelNouAtins) {
+                    animeaza { self.nivelNouAtins = nil }
+                }
+                .padding(.horizontal, SpatiiHabitQuest.margineEcran)
+                .padding(.top, SpatiiHabitQuest.mic)
+                .transition(
+                    reduceMiscarea
+                        ? .identity
+                        : .move(edge: .top).combined(with: .opacity)
+                )
+            }
+        }
         .animation(animatiiActive && !reduceMiscarea ? .easeInOut(duration: 0.2) : nil, value: progresie.regiuni)
         .alert("Recompensa nu a putut fi revendicată", isPresented: $eroareRecompensa) {
             Button("Închide", role: .cancel) {}
         } message: {
             Text(progresie.mesajEroare ?? "Verifică dacă obiectivul este complet și încearcă din nou.")
         }
+    }
+
+    private func actualizeazaNivel(deLa nivelAnterior: Int) {
+        guard progresie.raport.nivel > nivelAnterior else { return }
+        animeaza { nivelNouAtins = progresie.raport.nivel }
+    }
+
+    private func animeaza(_ actiune: () -> Void) {
+        withAnimation(animatiiActive && !reduceMiscarea ? .easeInOut(duration: 0.2) : nil, actiune)
     }
 }
 

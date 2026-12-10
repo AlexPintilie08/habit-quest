@@ -46,7 +46,7 @@ extension MotorProgresie {
         let recompense = starePersistenta.recompenseMisiuni.map { recompensa in
             TranzactieProgresie(
                 id: "recompensa-\(recompensa.id)",
-                titlu: recompensa.id.hasPrefix("explorare-") ? "Regiune explorată" : "Misiune revendicată",
+                titlu: titluRecompensa(recompensa.id),
                 detalii: "\(recompensa.xp) XP · \(sumarResurse(recompensa.resurse))",
                 data: recompensa.data,
                 resurse: recompensa.resurse,
@@ -172,6 +172,12 @@ extension MotorProgresie {
         .filter { $0.0 > 0 }
         .map { "\($0.0) \($0.1)" }
         .joined(separator: " · ")
+    }
+
+    private func titluRecompensa(_ id: String) -> String {
+        if id.hasPrefix("explorare-") { return "Regiune explorată" }
+        if id.hasPrefix("nivel-recompensa-") { return "Recompensă de nivel" }
+        return "Misiune revendicată"
     }
 
     private func misiuni(la data: Date) -> [MisiuneProgresie] {
