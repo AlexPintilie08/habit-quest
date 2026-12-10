@@ -103,6 +103,7 @@ struct EcranStatisticiProgresie: View {
         ScrollView {
             VStack(alignment: .leading, spacing: SpatiiHabitQuest.sectiune) {
                 PanouStatisticiPersonaj(progresie: progresie)
+                atribute
                 grafice
                 seriiObiceiuri
                 ListaRealizariProgresie(realizari: progresie.realizari)
@@ -115,6 +116,34 @@ struct EcranStatisticiProgresie: View {
         .background(culori.fundalPrincipal.ignoresSafeArea())
         .navigationTitle("Progres")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var atribute: some View {
+        VStack(alignment: .leading, spacing: SpatiiHabitQuest.compact) {
+            Text("Atribute")
+                .font(TipografieHabitQuest.accent)
+                .foregroundStyle(culori.textPrincipal)
+                .accessibilityAddTraits(.isHeader)
+
+            Text("XP-ul este atribuit numai obiceiurilor clasificate de tine.")
+                .font(TipografieHabitQuest.detaliu)
+                .foregroundStyle(culori.textSecundar)
+                .fixedSize(horizontal: false, vertical: true)
+
+            ForEach(progresie.raport.statisticiCategorii) { statistica in
+                LabeledContent {
+                    Text("\(statistica.experienta) XP · \(statistica.completari)")
+                        .font(TipografieHabitQuest.detaliu.monospacedDigit())
+                        .foregroundStyle(culori.textPrincipal)
+                } label: {
+                    Label(statistica.categorie.titlu, systemImage: statistica.categorie.simbol)
+                        .font(TipografieHabitQuest.secundar)
+                        .foregroundStyle(culori.textSecundar)
+                }
+            }
+        }
+        .padding(SpatiiHabitQuest.normal)
+        .background(culori.suprafataSecundara, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     private var grafice: some View {

@@ -35,6 +35,14 @@ public struct SerieObiceiProgresie: Identifiable, Equatable, Sendable {
     public let unitate: String
 }
 
+public struct StatisticaCategorieProgresie: Identifiable, Equatable, Sendable {
+    public let categorie: CategorieObicei
+    public let experienta: Int
+    public let completari: Int
+
+    public var id: CategorieObicei { categorie }
+}
+
 public struct TranzactieProgresie: Identifiable, Equatable, Sendable {
     public let id: String
     public let titlu: String
@@ -63,6 +71,7 @@ public struct RaportProgresie: Equatable, Sendable {
     public let rataCompletare7Zile: Double
     public let rataCompletare30Zile: Double
     public let seriiObiceiuri: [SerieObiceiProgresie]
+    public let statisticiCategorii: [StatisticaCategorieProgresie]
 
     public var titluAventurier: String {
         switch nivel {
@@ -178,7 +187,8 @@ public final class MotorProgresie {
         activitateUltimele30Zile: [],
         rataCompletare7Zile: 0,
         rataCompletare30Zile: 0,
-        seriiObiceiuri: []
+        seriiObiceiuri: [],
+        statisticiCategorii: []
     )
     public internal(set) var mesajEroare: String?
 
@@ -216,6 +226,10 @@ public final class MotorProgresie {
             rezultat[obicei.id] = obicei
         }
         let completariCurente = Set(stareObiceiuri.completari.map(\.id))
+        let completariDupaID = stareObiceiuri.completari.reduce(into: [String: CompletareObicei]()) {
+            rezultat, completare in
+            rezultat[completare.id] = completare
+        }
 
         for eveniment in stareNoua.evenimenteCompletare.indices {
             let id = stareNoua.evenimenteCompletare[eveniment].id
@@ -230,9 +244,21 @@ public final class MotorProgresie {
                     id: completare.id,
                     zi: completare.zi,
                     xp: obicei.dificultate?.experienta ?? DificultateObicei.usor.experienta,
+                    categorie: obicei.categorie,
                     esteActiv: true
                 )
             )
+        }
+
+        if !stareNoua.categoriiCompletariMigrata {
+            for index in stareNoua.evenimenteCompletare.indices {
+                let id = stareNoua.evenimenteCompletare[index].id
+                guard stareNoua.evenimenteCompletare[index].categorie == nil,
+                      let completare = completariDupaID[id],
+                      let obicei = obiceiuriDupaID[completare.obiceiID] else { continue }
+                stareNoua.evenimenteCompletare[index].categorie = obicei.categorie
+            }
+            stareNoua.categoriiCompletariMigrata = true
         }
 
         stareNoua.completariIstoriceMaxime = max(
@@ -275,6 +301,7 @@ struct EvenimentCompletare: Codable, Equatable {
     let id: String
     let zi: ZiCalendaristica
     let xp: Int
+    var categorie: CategorieObicei?
     var esteActiv: Bool
 }
 
@@ -305,11 +332,12 @@ struct StareProgresie: Codable, Equatable {
     var recompenseMisiuni: [RecompensaMisiune] = []
     var cheltuieli: [CheltuialaProgresie] = []
     var niveluriCladiri: [String: Int] = [:]
+    var categoriiCompletariMigrata = false
 
     private enum CodingKeys: String, CodingKey {
         case evenimenteCompletare, zilePerfecte, milestonesStreak, realizari
         case regiuniDeblocate, regiuniExplorate, completariIstoriceMaxime, streakRecord
-        case recompenseMisiuni, cheltuieli, niveluriCladiri
+        case recompenseMisiuni, cheltuieli, niveluriCladiri, categoriiCompletariMigrata
     }
 
     init() {}
@@ -327,5 +355,6 @@ struct StareProgresie: Codable, Equatable {
         recompenseMisiuni = try valori.decodeIfPresent([RecompensaMisiune].self, forKey: .recompenseMisiuni) ?? []
         cheltuieli = try valori.decodeIfPresent([CheltuialaProgresie].self, forKey: .cheltuieli) ?? []
         niveluriCladiri = try valori.decodeIfPresent([String: Int].self, forKey: .niveluriCladiri) ?? [:]
+        categoriiCompletariMigrata = try valori.decodeIfPresent(Bool.self, forKey: .categoriiCompletariMigrata) ?? false
     }
 }

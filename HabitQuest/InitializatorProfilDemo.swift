@@ -9,6 +9,7 @@ enum InitializatorProfilDemo {
         let obiectiv: Int
         let unitate: UnitateObiectiv
         let dificultate: DificultateObicei
+        let categorie: CategorieObicei
         let zileCompletate: Set<Int>
     }
 
@@ -22,6 +23,7 @@ enum InitializatorProfilDemo {
                 obiectiv: 8,
                 unitate: .sesiuni,
                 dificultate: .usor,
+                categorie: .sanatate,
                 zileCompletate: Set((0..<30).filter { $0 % 7 != 6 })
             ),
             SablonObicei(
@@ -29,6 +31,7 @@ enum InitializatorProfilDemo {
                 obiectiv: 30,
                 unitate: .minute,
                 dificultate: .mediu,
+                categorie: .activitateFizica,
                 zileCompletate: Set((0..<30).filter { $0.isMultiple(of: 2) })
             ),
             SablonObicei(
@@ -36,6 +39,7 @@ enum InitializatorProfilDemo {
                 obiectiv: 15,
                 unitate: .minute,
                 dificultate: .mediu,
+                categorie: .invatare,
                 zileCompletate: Set((0..<30).filter { $0 % 7 != 2 })
             ),
             SablonObicei(
@@ -43,6 +47,7 @@ enum InitializatorProfilDemo {
                 obiectiv: 10,
                 unitate: .minute,
                 dificultate: .usor,
+                categorie: .sanatate,
                 zileCompletate: Set((0..<30).filter { $0 % 4 != 2 })
             ),
             SablonObicei(
@@ -50,6 +55,7 @@ enum InitializatorProfilDemo {
                 obiectiv: 1,
                 unitate: .sesiuni,
                 dificultate: .usor,
+                categorie: .sanatate,
                 zileCompletate: Set((1..<30).filter { $0 % 7 != 0 })
             ),
             SablonObicei(
@@ -57,6 +63,7 @@ enum InitializatorProfilDemo {
                 obiectiv: 30,
                 unitate: .minute,
                 dificultate: .dificil,
+                categorie: .disciplina,
                 zileCompletate: Set((0..<30).filter { $0 % 3 != 0 && $0 != 1 })
             )
         ]
@@ -66,6 +73,7 @@ enum InitializatorProfilDemo {
             Obicei(
                 nume: sablon.nume,
                 dificultate: sablon.dificultate,
+                categorie: sablon.categorie,
                 obiectiv: sablon.obiectiv,
                 unitate: sablon.unitate,
                 frecventa: .zilnica,

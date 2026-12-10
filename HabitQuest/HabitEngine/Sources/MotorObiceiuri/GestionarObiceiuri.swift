@@ -69,7 +69,8 @@ public final class GestionarObiceiuri {
         obiectiv: Int?,
         unitate: UnitateObiectiv,
         frecventa: FrecventaObicei,
-        dificultate: DificultateObicei = .usor
+        dificultate: DificultateObicei = .usor,
+        categorie: CategorieObicei? = nil
     ) -> Result<UUID, EroareOperatieObicei> {
         if let eroare = Obicei.valideaza(
             nume: nume,
@@ -87,6 +88,7 @@ public final class GestionarObiceiuri {
         let obicei = Obicei(
             nume: Obicei.numeCuratat(nume),
             dificultate: dificultate,
+            categorie: categorie,
             obiectiv: obiectiv,
             unitate: unitate,
             frecventa: frecventa,
@@ -113,7 +115,8 @@ public final class GestionarObiceiuri {
         nume: String,
         obiectiv: Int?,
         unitate: UnitateObiectiv,
-        frecventa: FrecventaObicei
+        frecventa: FrecventaObicei,
+        categorie: CategorieObicei? = nil
     ) -> Result<Void, EroareOperatieObicei> {
         if let eroare = Obicei.valideaza(
             nume: nume,
@@ -137,6 +140,7 @@ public final class GestionarObiceiuri {
         stareNoua.obiceiuri[index].obiectiv = obiectiv
         stareNoua.obiceiuri[index].unitate = unitate
         stareNoua.obiceiuri[index].frecventa = frecventa
+        stareNoua.obiceiuri[index].categorie = categorie
 
         return salveaza(stareNoua, mesaj: "Obiceiul nu a putut fi salvat. Încearcă din nou.")
     }

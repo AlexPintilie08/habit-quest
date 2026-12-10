@@ -25,6 +25,7 @@ struct EcranAdaugaObicei: View {
     @State private var obiectivText = "30"
     @State private var unitate = UnitateObiectiv.minute
     @State private var dificultate = DificultateObicei.usor
+    @State private var categorie: CategorieObicei?
     @State private var tipFrecventa = TipFrecventaSelectata.zilnica
     @State private var sesiuniPeSaptamana = 3
     @State private var eroareAfisata: String?
@@ -36,6 +37,7 @@ struct EcranAdaugaObicei: View {
         _obiectivText = State(initialValue: obicei.map { String($0.obiectiv) } ?? "30")
         _unitate = State(initialValue: obicei?.unitate ?? .minute)
         _dificultate = State(initialValue: obicei?.dificultate ?? .usor)
+        _categorie = State(initialValue: obicei?.categorie)
 
         if case let .saptamanala(sesiuniTinta)? = obicei?.frecventa {
             _tipFrecventa = State(initialValue: .saptamanala)
@@ -78,6 +80,22 @@ struct EcranAdaugaObicei: View {
                 if eroareValidare == .numePreaLung {
                     mesajValidare("Numele poate avea cel mult 60 de caractere.")
                 }
+            }
+            .listRowBackground(culori.suprafataSecundara)
+
+            Section {
+                Picker("Categorie", selection: $categorie) {
+                    Text("Neclasificată").tag(CategorieObicei?.none)
+                    ForEach(CategorieObicei.allCases) { categorie in
+                        Text(categorie.titlu).tag(Optional(categorie))
+                    }
+                }
+                .pickerStyle(.menu)
+            } header: {
+                Text("Atribut")
+            } footer: {
+                Text("Categoria leagă obiceiul de statisticile personajului.")
+                    .foregroundStyle(culori.textSecundar)
             }
             .listRowBackground(culori.suprafataSecundara)
 
@@ -172,7 +190,8 @@ struct EcranAdaugaObicei: View {
                 nume: nume,
                 obiectiv: Int(obiectivText),
                 unitate: unitate,
-                frecventa: frecventa
+                frecventa: frecventa,
+                categorie: categorie
             )
             trateazaRezultatul(rezultat)
         } else {
@@ -181,7 +200,8 @@ struct EcranAdaugaObicei: View {
                 obiectiv: Int(obiectivText),
                 unitate: unitate,
                 frecventa: frecventa,
-                dificultate: dificultate
+                dificultate: dificultate,
+                categorie: categorie
             )
             trateazaRezultatul(rezultat)
         }

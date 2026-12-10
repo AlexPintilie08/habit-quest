@@ -32,7 +32,15 @@ extension MotorProgresie {
             activitateUltimele30Zile: activitate30,
             rataCompletare7Zile: rataCompletare(in: activitate7),
             rataCompletare30Zile: rataCompletare(in: activitate30),
-            seriiObiceiuri: calculeazaSeriiObiceiuri(panaLa: data)
+            seriiObiceiuri: calculeazaSeriiObiceiuri(panaLa: data),
+            statisticiCategorii: CategorieObicei.allCases.map { categorie in
+                let evenimente = completariActive.filter { $0.categorie == categorie }
+                return StatisticaCategorieProgresie(
+                    categorie: categorie,
+                    experienta: evenimente.reduce(0) { $0 + $1.xp },
+                    completari: evenimente.count
+                )
+            }
         )
     }
 
