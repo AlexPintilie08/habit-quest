@@ -14,11 +14,12 @@ struct EcranAcasa: View {
 
     @State private var filaSelectata = FilaAcasa.today
     @State private var gestionarObiceiuri = GestionarObiceiuri()
+    @State private var motorProgresie = MotorProgresie()
 
     var body: some View {
         TabView(selection: $filaSelectata) {
             NavigationStack {
-                EcranToday(gestionar: gestionarObiceiuri)
+                EcranToday(gestionar: gestionarObiceiuri, progresie: motorProgresie)
             }
             .tabItem {
                 Label("Azi", systemImage: "checklist")
@@ -26,7 +27,7 @@ struct EcranAcasa: View {
             .tag(FilaAcasa.today)
 
             NavigationStack {
-                paginaSat
+                EcranSatProgresie(progresie: motorProgresie)
                     .navigationTitle("Sat")
             }
                 .tabItem {
@@ -38,7 +39,7 @@ struct EcranAcasa: View {
                 .tag(FilaAcasa.sat)
 
             NavigationStack {
-                paginaJourney
+                EcranJourneyProgresie(progresie: motorProgresie)
                     .navigationTitle("Journey")
             }
                 .tabItem {
@@ -49,7 +50,10 @@ struct EcranAcasa: View {
                 }
                 .tag(FilaAcasa.journey)
 
-            EcranPersonaj(esteActiv: filaSelectata == .character)
+            EcranPersonaj(
+                esteActiv: filaSelectata == .character,
+                progresie: motorProgresie
+            )
                 .tabItem {
                     Label(
                         "Character",
@@ -75,44 +79,11 @@ struct EcranAcasa: View {
                 : culori.actiune
         )
         .background(culori.fundalPrincipal.ignoresSafeArea())
-    }
-
-    private var paginaSat: some View {
-        GeometryReader { geometrie in
-            let inaltimeImagine = min(
-                min(geometrie.size.height * 0.48, 360),
-                max(0, geometrie.size.width - SpatiiHabitQuest.margineEcran * 2) * 1402 / 1122
-            )
-
-            VStack(spacing: SpatiiHabitQuest.sectiune) {
-                Spacer(minLength: 0)
-
-                Image("IlustratieSatPastoral")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: inaltimeImagine * 1122 / 1402, height: inaltimeImagine)
-                    .accessibilityHidden(true)
-
-                Text("Aici va creste satul tau")
-                    .font(TipografieHabitQuest.subtitlu)
-                    .foregroundStyle(culori.textSecundar)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, SpatiiHabitQuest.margineEcran)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                Spacer(minLength: 0)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(culori.fundalPrincipal)
+        .onAppear {
+            motorProgresie.reconciliaza(cu: gestionarObiceiuri.stare)
         }
-    }
-
-    private var paginaJourney: some View {
-        StareContinut(
-            "Harta va aparea aici",
-            pictograma: "map"
-        )
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(culori.fundalPrincipal)
+        .onChange(of: gestionarObiceiuri.stare) { _, stare in
+            motorProgresie.reconciliaza(cu: stare)
+        }
     }
 }

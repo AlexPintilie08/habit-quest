@@ -3,9 +3,11 @@ import SwiftUI
 
 struct EcranToday: View {
     let gestionar: GestionarObiceiuri
+    let progresie: MotorProgresie
 
     @Environment(\.culoriHabitQuest) private var culori
     @AppStorage("vibratiiActive") private var vibratiiActive = true
+    @AppStorage("numeErou") private var numeErou = "Aventurier"
     @AppStorage(InitializatorProfilDemo.cheiePreferinta) private var profilDemoObiceiuriInitializate = false
     @State private var prezintaFormular = false
     @State private var eroareAfisata: String?
@@ -35,12 +37,28 @@ struct EcranToday: View {
                     .padding(.top, SpatiiHabitQuest.compact)
                     .padding(.bottom, SpatiiHabitQuest.normal)
 
+                CardAventurierProgresie(nume: numeErou, raport: progresie.raport)
+                    .padding(.horizontal, SpatiiHabitQuest.margineEcran)
+                    .padding(.bottom, SpatiiHabitQuest.normal)
+
                 CalendarSaptamanal(
                     zile: zileSaptamanale(pentru: context.date),
                     ziCurenta: context.date
                 )
                 .padding(.horizontal, SpatiiHabitQuest.margineEcran)
                 .padding(.bottom, SpatiiHabitQuest.normal)
+
+                if let misiuneAzi = progresie.misiuni.first(where: { $0.id.hasPrefix("zilnica-3-") }) {
+                    RandMisiuneProgresie(misiune: misiuneAzi) {
+                        if progresie.revendicaMisiune(misiuneAzi.id) {
+                            FeedbackHabitQuest.reda(.succes, activ: vibratiiActive)
+                        } else {
+                            eroareAfisata = progresie.mesajEroare ?? "Recompensa nu a putut fi revendicată."
+                        }
+                    }
+                    .padding(.horizontal, SpatiiHabitQuest.margineEcran)
+                    .padding(.bottom, SpatiiHabitQuest.normal)
+                }
 
                 CardProgresZilnic(
                     obiceiuriCompletate: obiceiuriCompletate.count,
@@ -94,6 +112,9 @@ struct EcranToday: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .background(culori.fundalPrincipal)
+            .onChange(of: ziAstazi) { _, _ in
+                progresie.reconciliaza(cu: gestionar.stare, la: context.date)
+            }
         }
         .navigationTitle("Azi")
         .tint(culori.actiune)

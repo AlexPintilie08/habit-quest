@@ -1,3 +1,4 @@
+import MotorObiceiuri
 import SwiftUI
 
 struct EcranPersonaj: View {
@@ -5,6 +6,7 @@ struct EcranPersonaj: View {
     @Environment(\.dynamicTypeSize) private var marimeText
 
     let esteActiv: Bool
+    let progresie: MotorProgresie
 
     @State private var personaj = StocarePersonaj.incarca()
     @State private var afiseazaAspect = false
@@ -65,6 +67,16 @@ struct EcranPersonaj: View {
             .background(culori.fundalPrincipal)
             .navigationTitle("Character")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    NavigationLink {
+                        EcranStatisticiProgresie(progresie: progresie)
+                    } label: {
+                        Image(systemName: "chart.xyaxis.line")
+                    }
+                    .accessibilityLabel("Progres și realizări")
+                }
+            }
             .sheet(isPresented: $afiseazaAspect) {
                 PanouAspectPersonaj(
                     personaj: $personaj,
