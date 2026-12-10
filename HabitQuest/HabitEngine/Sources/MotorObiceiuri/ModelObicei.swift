@@ -4,6 +4,30 @@ public enum TipObicei: String, Codable, Sendable {
     case pozitiv
 }
 
+public enum DificultateObicei: String, Codable, CaseIterable, Identifiable, Sendable {
+    case usor
+    case mediu
+    case dificil
+
+    public var id: Self { self }
+
+    public var experienta: Int {
+        switch self {
+        case .usor: 10
+        case .mediu: 20
+        case .dificil: 35
+        }
+    }
+
+    public var titlu: String {
+        switch self {
+        case .usor: "Ușor"
+        case .mediu: "Mediu"
+        case .dificil: "Dificil"
+        }
+    }
+}
+
 public enum UnitateObiectiv: String, Codable, CaseIterable, Identifiable, Sendable {
     case minute
     case sesiuni
@@ -48,6 +72,7 @@ public struct Obicei: Identifiable, Codable, Equatable, Sendable {
     public let id: UUID
     public var nume: String
     public let tip: TipObicei
+    public let dificultate: DificultateObicei?
     public var obiectiv: Int
     public var unitate: UnitateObiectiv
     public var frecventa: FrecventaObicei
@@ -58,6 +83,7 @@ public struct Obicei: Identifiable, Codable, Equatable, Sendable {
         id: UUID = UUID(),
         nume: String,
         tip: TipObicei = .pozitiv,
+        dificultate: DificultateObicei? = .usor,
         obiectiv: Int,
         unitate: UnitateObiectiv,
         frecventa: FrecventaObicei,
@@ -67,6 +93,7 @@ public struct Obicei: Identifiable, Codable, Equatable, Sendable {
         self.id = id
         self.nume = nume
         self.tip = tip
+        self.dificultate = dificultate
         self.obiectiv = obiectiv
         self.unitate = unitate
         self.frecventa = frecventa

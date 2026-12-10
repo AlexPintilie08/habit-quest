@@ -24,6 +24,7 @@ struct EcranAdaugaObicei: View {
     @State private var nume = ""
     @State private var obiectivText = "30"
     @State private var unitate = UnitateObiectiv.minute
+    @State private var dificultate = DificultateObicei.usor
     @State private var tipFrecventa = TipFrecventaSelectata.zilnica
     @State private var sesiuniPeSaptamana = 3
     @State private var eroareAfisata: String?
@@ -34,6 +35,7 @@ struct EcranAdaugaObicei: View {
         _nume = State(initialValue: obicei?.nume ?? "")
         _obiectivText = State(initialValue: obicei.map { String($0.obiectiv) } ?? "30")
         _unitate = State(initialValue: obicei?.unitate ?? .minute)
+        _dificultate = State(initialValue: obicei?.dificultate ?? .usor)
 
         if case let .saptamanala(sesiuniTinta)? = obicei?.frecventa {
             _tipFrecventa = State(initialValue: .saptamanala)
@@ -103,6 +105,23 @@ struct EcranAdaugaObicei: View {
             }
             .listRowBackground(culori.suprafataSecundara)
 
+            if obiceiID == nil {
+                Section {
+                    Picker("Dificultate", selection: $dificultate) {
+                        ForEach(DificultateObicei.allCases) { nivel in
+                            Text(nivel.titlu).tag(nivel)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                } header: {
+                    Text("Recompensă")
+                } footer: {
+                    Text("Dificultatea stabilește experiența primită la completare.")
+                        .foregroundStyle(culori.textSecundar)
+                }
+                .listRowBackground(culori.suprafataSecundara)
+            }
+
             Section("Frecvență") {
                 Picker("Frecvență", selection: $tipFrecventa) {
                     Text("Zilnic").tag(TipFrecventaSelectata.zilnica)
@@ -161,7 +180,8 @@ struct EcranAdaugaObicei: View {
                 nume: nume,
                 obiectiv: Int(obiectivText),
                 unitate: unitate,
-                frecventa: frecventa
+                frecventa: frecventa,
+                dificultate: dificultate
             )
             trateazaRezultatul(rezultat)
         }

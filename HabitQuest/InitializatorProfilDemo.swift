@@ -8,6 +8,7 @@ enum InitializatorProfilDemo {
         let nume: String
         let obiectiv: Int
         let unitate: UnitateObiectiv
+        let dificultate: DificultateObicei
         let zileCompletate: Set<Int>
     }
 
@@ -20,49 +21,57 @@ enum InitializatorProfilDemo {
                 nume: "Bea apă",
                 obiectiv: 8,
                 unitate: .sesiuni,
-                zileCompletate: [1, 2, 4, 5]
+                dificultate: .usor,
+                zileCompletate: Set((0..<30).filter { $0 % 7 != 6 })
             ),
             SablonObicei(
                 nume: "Fă mișcare",
                 obiectiv: 30,
                 unitate: .minute,
-                zileCompletate: [1, 3, 5]
+                dificultate: .mediu,
+                zileCompletate: Set((0..<30).filter { $0.isMultiple(of: 2) })
             ),
             SablonObicei(
                 nume: "Citește",
                 obiectiv: 15,
                 unitate: .minute,
-                zileCompletate: [0, 1, 2, 3, 4, 6]
+                dificultate: .mediu,
+                zileCompletate: Set((0..<30).filter { $0 % 7 != 2 })
             ),
             SablonObicei(
                 nume: "Meditează",
                 obiectiv: 10,
                 unitate: .minute,
-                zileCompletate: [0, 1, 3, 4, 6]
+                dificultate: .usor,
+                zileCompletate: Set((0..<30).filter { $0 % 4 != 2 })
             ),
             SablonObicei(
                 nume: "Dormi",
                 obiectiv: 1,
                 unitate: .sesiuni,
-                zileCompletate: [0, 1, 2, 3, 4, 5, 6]
+                dificultate: .usor,
+                zileCompletate: Set((1..<30).filter { $0 % 7 != 0 })
             ),
             SablonObicei(
                 nume: "Redu timpul pe telefon",
                 obiectiv: 30,
                 unitate: .minute,
-                zileCompletate: [0, 2, 3, 4, 5]
+                dificultate: .dificil,
+                zileCompletate: Set((0..<30).filter { $0 % 3 != 0 && $0 != 1 })
             )
         ]
+        let inceputulZilei = calendar.startOfDay(for: dataCurenta)
+        let dataCrearii = calendar.date(byAdding: .day, value: -29, to: inceputulZilei) ?? inceputulZilei
         let obiceiuri = sabloane.map { sablon in
             Obicei(
                 nume: sablon.nume,
+                dificultate: sablon.dificultate,
                 obiectiv: sablon.obiectiv,
                 unitate: sablon.unitate,
                 frecventa: .zilnica,
-                dataCrearii: dataCurenta
+                dataCrearii: dataCrearii
             )
         }
-        let inceputulZilei = calendar.startOfDay(for: dataCurenta)
         let completari = obiceiuri.indices.flatMap { index in
             sabloane[index].zileCompletate.sorted().compactMap { zileInUrma in
                 guard let data = calendar.date(byAdding: .day, value: -zileInUrma, to: inceputulZilei) else {

@@ -68,7 +68,8 @@ public final class GestionarObiceiuri {
         nume: String,
         obiectiv: Int?,
         unitate: UnitateObiectiv,
-        frecventa: FrecventaObicei
+        frecventa: FrecventaObicei,
+        dificultate: DificultateObicei = .usor
     ) -> Result<UUID, EroareOperatieObicei> {
         if let eroare = Obicei.valideaza(
             nume: nume,
@@ -85,6 +86,7 @@ public final class GestionarObiceiuri {
 
         let obicei = Obicei(
             nume: Obicei.numeCuratat(nume),
+            dificultate: dificultate,
             obiectiv: obiectiv,
             unitate: unitate,
             frecventa: frecventa,
