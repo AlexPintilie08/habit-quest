@@ -41,6 +41,8 @@
 		000000000000000000000068 = {isa = PBXBuildFile; fileRef = 000000000000000000000069; };
 		000000000000000000000076 = {isa = PBXBuildFile; fileRef = 000000000000000000000077; };
 		000000000000000000000078 = {isa = PBXBuildFile; fileRef = 000000000000000000000079; };
+		000000000000000000000080 = {isa = PBXBuildFile; fileRef = 000000000000000000000082; };
+		000000000000000000000081 = {isa = PBXBuildFile; fileRef = 000000000000000000000083; };
 		000000000000000000000003 = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
@@ -81,6 +83,8 @@
 		000000000000000000000069 /* EcranAdministrareObicei.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EcranAdministrareObicei.swift; sourceTree = "<group>"; };
 		000000000000000000000077 /* CalendarSaptamanal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarSaptamanal.swift; sourceTree = "<group>"; };
 		000000000000000000000079 /* CardProgresZilnic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardProgresZilnic.swift; sourceTree = "<group>"; };
+		000000000000000000000082 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RandObiceiAzi.swift; sourceTree = "<group>"; };
+		000000000000000000000083 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InitializatorProfilDemo.swift; sourceTree = "<group>"; };
 		000000000000000000000005 = {
 			isa = PBXFileReference;
 			explicitFileType = wrapper.application;
@@ -142,6 +146,8 @@
 				000000000000000000000062,
 				000000000000000000000077,
 				000000000000000000000079,
+				000000000000000000000082,
+				000000000000000000000083,
 				000000000000000000000063,
 				000000000000000000000069,
 				000000000000000000000040,
@@ -247,6 +253,8 @@
 				000000000000000000000064,
 				000000000000000000000076,
 				000000000000000000000078,
+				000000000000000000000080,
+				000000000000000000000081,
 				000000000000000000000065,
 				000000000000000000000068,
 			);

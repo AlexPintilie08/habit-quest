@@ -52,10 +52,10 @@ struct CalendarSaptamanal: View {
             }
         } label: {
             VStack(spacing: SpatiiHabitQuest.mic) {
-                Text(zi.data.formatted(.dateTime.locale(locale).weekday(.abbreviated)).localizedCapitalized)
-                    .font(.caption2.weight(.medium))
+                Text(ziScurta(zi.data))
+                    .font(TipografieHabitQuest.detaliu.weight(.medium))
                     .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .minimumScaleFactor(0.85)
 
                 Text(zi.data.formatted(.dateTime.locale(locale).day()))
                     .font(.footnote.weight(esteSelectata ? .semibold : .regular).monospacedDigit())
@@ -95,6 +95,18 @@ struct CalendarSaptamanal: View {
 
     private func esteAceeasiZi(_ primaData: Date, ca aDouaData: Date) -> Bool {
         Calendar.autoupdatingCurrent.isDate(primaData, inSameDayAs: aDouaData)
+    }
+
+    private func ziScurta(_ data: Date) -> String {
+        switch Calendar.autoupdatingCurrent.component(.weekday, from: data) {
+        case 1: "D"
+        case 2: "L"
+        case 3: "Ma"
+        case 4: "Mi"
+        case 5: "J"
+        case 6: "V"
+        default: "S"
+        }
     }
 
     private func etichetaPentru(_ data: Date) -> String {

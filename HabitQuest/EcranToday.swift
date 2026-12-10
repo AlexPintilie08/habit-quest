@@ -5,18 +5,27 @@ struct EcranToday: View {
     let gestionar: GestionarObiceiuri
 
     @Environment(\.culoriHabitQuest) private var culori
-    @Environment(\.accessibilityReduceMotion) private var reduceMiscarea
-    @AppStorage("animatiiActive") private var animatiiActive = true
     @AppStorage("vibratiiActive") private var vibratiiActive = true
+    @AppStorage(InitializatorProfilDemo.cheiePreferinta) private var profilDemoObiceiuriInitializate = false
     @State private var prezintaFormular = false
     @State private var eroareAfisata: String?
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
             let obiceiuriActive = gestionar.obiceiuriActive
-            let numarCompletateAstazi = obiceiuriActive.filter {
-                gestionar.esteCompletatAstazi($0.id)
-            }.count
+            let ziAstazi = ZiCalendaristica(data: context.date, calendar: .autoupdatingCurrent)
+            let iduriCompletateAstazi = Set(
+                gestionar.stare.completari.lazy
+                    .filter { $0.zi == ziAstazi }
+                    .map(\.obiceiID)
+            )
+            let obiceiuriCompletate = obiceiuriActive.filter {
+                iduriCompletateAstazi.contains($0.id)
+            }
+            let iduriObiceiuriCompletate = Set(obiceiuriCompletate.map(\.id))
+            let obiceiuriDeFacut = obiceiuriActive.filter {
+                !iduriObiceiuriCompletate.contains($0.id)
+            }
 
             VStack(alignment: .leading, spacing: 0) {
                 Text(dataAfisata(context.date))
@@ -34,7 +43,7 @@ struct EcranToday: View {
                 .padding(.bottom, SpatiiHabitQuest.normal)
 
                 CardProgresZilnic(
-                    obiceiuriCompletate: numarCompletateAstazi,
+                    obiceiuriCompletate: obiceiuriCompletate.count,
                     totalObiceiuri: obiceiuriActive.count,
                     dateDisponibile: gestionar.poateModificaDatele
                 )
@@ -53,8 +62,28 @@ struct EcranToday: View {
                         }
                     } else {
                         List {
-                            ForEach(obiceiuriActive) { obicei in
-                                randObicei(obicei)
+                            Section("De făcut (\(obiceiuriDeFacut.count))") {
+                                if obiceiuriDeFacut.isEmpty {
+                                    Text("Toate obiceiurile de azi sunt completate.")
+                                        .font(TipografieHabitQuest.secundar)
+                                        .foregroundStyle(culori.textSecundar)
+                                } else {
+                                    ForEach(obiceiuriDeFacut) { obicei in
+                                        randObicei(obicei, esteCompletat: false)
+                                    }
+                                }
+                            }
+
+                            Section("Completate (\(obiceiuriCompletate.count))") {
+                                if obiceiuriCompletate.isEmpty {
+                                    Text("Niciun obicei completat încă.")
+                                        .font(TipografieHabitQuest.secundar)
+                                        .foregroundStyle(culori.textSecundar)
+                                } else {
+                                    ForEach(obiceiuriCompletate) { obicei in
+                                        randObicei(obicei, esteCompletat: true)
+                                    }
+                                }
                             }
                         }
                         .listStyle(.insetGrouped)
@@ -66,7 +95,7 @@ struct EcranToday: View {
             }
             .background(culori.fundalPrincipal)
         }
-        .navigationTitle("Astăzi")
+        .navigationTitle("Azi")
         .tint(culori.actiune)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -78,14 +107,27 @@ struct EcranToday: View {
                 .accessibilityLabel("Obiceiuri arhivate")
                 .accessibilityIdentifier("deschide-obiceiuri-arhivate")
             }
-
-            ToolbarItem(placement: .topBarTrailing) {
-                Button {
-                    prezintaFormular = true
-                } label: {
-                    Label("Adaugă obicei", systemImage: "plus")
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if gestionar.poateModificaDatele && !gestionar.obiceiuriActive.isEmpty {
+                HStack {
+                    Spacer()
+                    Button {
+                        prezintaFormular = true
+                    } label: {
+                        Image(systemName: "plus")
+                            .font(.title2.weight(.semibold))
+                            .frame(width: 56, height: 56)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .tint(culori.actiune)
+                    .clipShape(Circle())
+                    .accessibilityLabel("Adaugă obicei")
+                    .accessibilityIdentifier("adauga-obicei")
                 }
-                .disabled(!gestionar.poateModificaDatele)
+                .padding(.horizontal, SpatiiHabitQuest.margineEcran)
+                .padding(.vertical, SpatiiHabitQuest.compact)
             }
         }
         .sheet(isPresented: $prezintaFormular) {
@@ -94,68 +136,46 @@ struct EcranToday: View {
             }
         }
         .alertaOperatie("Nu s-a putut salva", mesaj: $eroareAfisata)
+        .onAppear(perform: initializeazaProfilulDemo)
     }
 
-    private func randObicei(_ obicei: Obicei) -> some View {
-        let esteCompletat = gestionar.esteCompletatAstazi(obicei.id)
+    private func randObicei(_ obicei: Obicei, esteCompletat: Bool) -> some View {
+        return RandObiceiAzi(
+            obicei: obicei,
+            gestionar: gestionar,
+            esteCompletat: esteCompletat,
+            actiuneCompletare: { gestioneazaCompletarea(obicei, esteCompletat: esteCompletat) }
+        )
+    }
 
-        return HStack(spacing: SpatiiHabitQuest.normal) {
-            NavigationLink {
-                EcranDetaliiObicei(gestionar: gestionar, obiceiID: obicei.id)
-            } label: {
-                VStack(alignment: .leading, spacing: SpatiiHabitQuest.mic) {
-                    Text(obicei.nume)
-                        .font(TipografieHabitQuest.accent)
-                        .foregroundStyle(culori.textPrincipal)
-
-                    Text(descriereObiectiv(obicei))
-                        .font(TipografieHabitQuest.secundar)
-                        .foregroundStyle(culori.textSecundar)
-
-                    if case let .saptamanala(sesiuniTinta) = obicei.frecventa {
-                        Text("Progres săptămânal: \(gestionar.progresSaptamanal(pentru: obicei))/\(sesiuniTinta)")
-                            .font(TipografieHabitQuest.detaliu)
-                            .foregroundStyle(culori.textSecundar)
-                    }
-                }
-                .frame(maxWidth: .infinity, minHeight: SpatiiHabitQuest.zonaInteractivaMinima, alignment: .leading)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-
-            Button {
-                let salvat = gestionar.seteazaCompletarea(
-                    pentru: obicei.id,
-                    esteCompletat: !esteCompletat
-                )
-                if salvat {
-                    FeedbackHabitQuest.reda(esteCompletat ? .selectie : .succes, activ: vibratiiActive)
-                } else {
-                    FeedbackHabitQuest.reda(.eroare, activ: vibratiiActive)
-                    eroareAfisata = gestionar.mesajEroare ?? "Completarea nu a putut fi salvată."
-                    gestionar.curataMesajulDeEroare()
-                }
-            } label: {
-                Image(systemName: esteCompletat ? "checkmark.circle.fill" : "circle")
-                    .font(TipografieHabitQuest.subtitlu)
-                    .foregroundStyle(esteCompletat ? culori.progres : culori.textSecundar)
-                    .contentTransition(animatiiActive && !reduceMiscarea ? .symbolEffect(.replace) : .identity)
-                    .animation(animatiiActive && !reduceMiscarea ? MiscareHabitQuest.scurta : nil, value: esteCompletat)
-                    .frame(
-                        minWidth: SpatiiHabitQuest.zonaInteractivaMinima,
-                        minHeight: SpatiiHabitQuest.zonaInteractivaMinima
-                    )
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(
-                esteCompletat ? "Anulează completarea pentru \(obicei.nume)" : "Marchează \(obicei.nume) ca realizat"
-            )
-            .accessibilityValue(esteCompletat ? "Realizat astăzi" : "Nerealizat")
-            .accessibilityIdentifier("completare-\(obicei.id.uuidString)")
+    private func gestioneazaCompletarea(_ obicei: Obicei, esteCompletat: Bool) {
+        let salvat = gestionar.seteazaCompletarea(
+            pentru: obicei.id,
+            esteCompletat: !esteCompletat
+        )
+        if salvat {
+            FeedbackHabitQuest.reda(esteCompletat ? .selectie : .succes, activ: vibratiiActive)
+        } else {
+            FeedbackHabitQuest.reda(.eroare, activ: vibratiiActive)
+            eroareAfisata = gestionar.mesajEroare ?? "Completarea nu a putut fi salvată."
+            gestionar.curataMesajulDeEroare()
         }
-        .padding(.vertical, SpatiiHabitQuest.mic)
-        .listRowBackground(culori.suprafataSecundara)
+    }
+
+    private func initializeazaProfilulDemo() {
+        guard !profilDemoObiceiuriInitializate, gestionar.poateModificaDatele else { return }
+
+        guard gestionar.stare.obiceiuri.isEmpty, gestionar.stare.completari.isEmpty else {
+            profilDemoObiceiuriInitializate = true
+            return
+        }
+
+        do {
+            try gestionar.importaCopia(InitializatorProfilDemo.stareInitiala())
+            profilDemoObiceiuriInitializate = true
+        } catch {
+            eroareAfisata = gestionar.mesajEroare ?? "Datele demonstrative nu au putut fi inițializate."
+        }
     }
 
     private func dataAfisata(_ data: Date) -> String {
@@ -179,6 +199,10 @@ struct EcranToday: View {
 
         let stare = gestionar.stare
         let iduriObiceiuri = Set(stare.obiceiuri.map(\.id))
+        var completariPeZi: [ZiCalendaristica: Int] = [:]
+        for completare in stare.completari where iduriObiceiuri.contains(completare.obiceiID) {
+            completariPeZi[completare.zi, default: 0] += 1
+        }
 
         return (0..<7).compactMap { index in
             guard let data = calendar.date(byAdding: .day, value: index, to: interval.start) else {
@@ -186,11 +210,7 @@ struct EcranToday: View {
             }
 
             let zi = ZiCalendaristica(data: data, calendar: calendar)
-            let numarCompletari = stare.completari.filter {
-                $0.zi == zi && iduriObiceiuri.contains($0.obiceiID)
-            }.count
-
-            return ZiProgresSaptamanal(data: data, numarCompletari: numarCompletari)
+            return ZiProgresSaptamanal(data: data, numarCompletari: completariPeZi[zi, default: 0])
         }
     }
 }
