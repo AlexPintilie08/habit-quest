@@ -7,7 +7,7 @@ struct EcranPersonaj: View {
 
     let esteActiv: Bool
     let progresie: MotorProgresie
-    let defaults: UserDefaults
+    let coduriObiecteDetinute: Set<String>?
 
     @Binding var personaj: Personaj
     @State private var afiseazaAspect = false
@@ -20,12 +20,12 @@ struct EcranPersonaj: View {
         esteActiv: Bool,
         progresie: MotorProgresie,
         personaj: Binding<Personaj>,
-        defaults: UserDefaults = .standard
+        coduriObiecteDetinute: Set<String>? = nil
     ) {
         self.esteActiv = esteActiv
         self.progresie = progresie
         _personaj = personaj
-        self.defaults = defaults
+        self.coduriObiecteDetinute = coduriObiecteDetinute
     }
 
     private var animatiaEstePermisa: Bool {
@@ -97,10 +97,10 @@ struct EcranPersonaj: View {
                 )
             }
             .sheet(isPresented: $afiseazaEchipament) {
-                PanouEchipamentPersonaj(personaj: $personaj)
-            }
-            .onChange(of: personaj) { _, personajActualizat in
-                StocarePersonaj.salveaza(personajActualizat, in: defaults)
+                PanouEchipamentPersonaj(
+                    personaj: $personaj,
+                    coduriObiecteDetinute: coduriObiecteDetinute
+                )
             }
         }
     }

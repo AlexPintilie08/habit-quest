@@ -7,13 +7,16 @@ struct SelectorEchipament: View {
 
     let slot: SlotEchipament
     let personaj: Personaj
+    var coduriObiecteDetinute: Set<String>? = nil
     let laEchipare: (DefinitieEchipament) -> Bool
     let laDezechipare: () -> Bool
 
     @Environment(\.dismiss) private var inchide
 
     private var obiecteDisponibile: [DefinitieEchipament] {
-        OperatiiEchipare.obiecteCompatibile(cu: slot, pentru: personaj)
+        OperatiiEchipare.obiecteCompatibile(cu: slot, pentru: personaj).filter { obiect in
+            coduriObiecteDetinute?.contains(obiect.id) ?? true
+        }
     }
 
     private var obiectEchipat: ObiectEchipat? {

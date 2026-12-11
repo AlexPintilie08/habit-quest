@@ -5,6 +5,7 @@ struct PanouEchipamentPersonaj: View {
     @Environment(\.dynamicTypeSize) private var marimeText
 
     @Binding var personaj: Personaj
+    var coduriObiecteDetinute: Set<String>? = nil
     @Environment(\.dismiss) private var inchide
     @State private var slotSelectat: SlotEchipament?
 
@@ -67,8 +68,10 @@ struct PanouEchipamentPersonaj: View {
                 SelectorEchipament(
                     slot: slot,
                     personaj: personaj,
+                    coduriObiecteDetinute: coduriObiecteDetinute,
                     laEchipare: { obiect in
-                        OperatiiEchipare.echipeaza(obiect, pe: &personaj)
+                        guard coduriObiecteDetinute?.contains(obiect.id) ?? true else { return false }
+                        return OperatiiEchipare.echipeaza(obiect, pe: &personaj)
                     },
                     laDezechipare: {
                         OperatiiEchipare.dezechipeaza(din: slot, dePe: &personaj)

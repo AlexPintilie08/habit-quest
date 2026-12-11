@@ -1,9 +1,13 @@
+// !$*UTF8*$!
 {
 	archiveVersion = 1;
 	classes = {
 	};
 	objectVersion = 60;
 	objects = {
+		000000000000000000000105 = {isa = PBXBuildFile; fileRef = 000000000000000000000108; };
+		000000000000000000000106 = {isa = PBXBuildFile; fileRef = 000000000000000000000109; };
+		000000000000000000000107 = {isa = PBXBuildFile; fileRef = 000000000000000000000110; };
 		000000000000000000000001 = {
 			isa = PBXBuildFile;
 			fileRef = 000000000000000000000003;
@@ -52,6 +56,10 @@
 		000000000000000000000096 = {isa = PBXBuildFile; productRef = 000000000000000000000097; };
 		000000000000000000000101 = {isa = PBXBuildFile; fileRef = 000000000000000000000099; };
 		000000000000000000000103 = {isa = PBXBuildFile; fileRef = 000000000000000000000104; };
+		000000000000000000000108 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MaparePersonajSincronizare.swift; sourceTree = "<group>"; };
+		000000000000000000000109 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SincronizarePersonajTests.swift; sourceTree = "<group>"; };
+		000000000000000000000110 = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = XCTest.framework; path = System/Library/Frameworks/XCTest.framework; sourceTree = SDKROOT; };
+		000000000000000000000111 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = HabitQuestTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		000000000000000000000003 = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
@@ -120,11 +128,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		000000000000000000000113 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (000000000000000000000107,); runOnlyForDeploymentPostprocessing = 0; };
 		000000000000000000000007 = {
 			isa = PBXGroup;
 			children = (
 				000000000000000000000009,
 				000000000000000000000008,
+				000000000000000000000112,
 			);
 			sourceTree = "<group>";
 		};
@@ -132,6 +142,7 @@
 			isa = PBXGroup;
 			children = (
 				000000000000000000000005,
+				000000000000000000000111,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -142,6 +153,7 @@
 				000000000000000000000003,
 				000000000000000000000099,
 				000000000000000000000104,
+				000000000000000000000108,
 				000000000000000000000100,
 				000000000000000000000102,
 				000000000000000000000004,
@@ -185,6 +197,7 @@
 			path = HabitQuest;
 			sourceTree = "<group>";
 		};
+		000000000000000000000112 = {isa = PBXGroup; children = (000000000000000000000109,); path = HabitQuestTests; sourceTree = "<group>"; };
 		000000000000000000000040 = {
 			isa = PBXGroup;
 			children = (
@@ -193,6 +206,7 @@
 			path = Sunete;
 			sourceTree = "<group>";
 		};
+		000000000000000000000117 = {isa = PBXNativeTarget; buildConfigurationList = 000000000000000000000120; buildPhases = (000000000000000000000114, 000000000000000000000113,); buildRules = (); dependencies = (000000000000000000000116,); name = HabitQuestTests; productName = HabitQuestTests; productReference = 000000000000000000000111; productType = "com.apple.product-type.bundle.unit-test"; };
 		000000000000000000000010 = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 000000000000000000000019;
@@ -240,6 +254,7 @@
 			projectRoot = "";
 			targets = (
 				000000000000000000000010,
+				000000000000000000000117,
 			);
 			packageReferences = (
 				000000000000000000000066,
@@ -285,6 +300,7 @@
 				000000000000000000000064,
 				000000000000000000000101,
 				000000000000000000000103,
+				000000000000000000000105,
 				000000000000000000000076,
 				000000000000000000000078,
 				000000000000000000000080,
@@ -300,10 +316,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		000000000000000000000114 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (000000000000000000000106,); runOnlyForDeploymentPostprocessing = 0; };
+		000000000000000000000115 = {isa = PBXContainerItemProxy; containerPortal = 000000000000000000000011; proxyType = 1; remoteGlobalIDString = 000000000000000000000010; remoteInfo = HabitQuest; };
+		000000000000000000000116 = {isa = PBXTargetDependency; target = 000000000000000000000010; targetProxy = 000000000000000000000115; };
 		000000000000000000000014 = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CLANG_ENABLE_MODULES = YES;
+				ENABLE_TESTABILITY = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				SDKROOT = iphoneos;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
@@ -378,6 +398,9 @@
 			};
 			name = Release;
 		};
+		000000000000000000000118 = {isa = XCBuildConfiguration; buildSettings = { BUNDLE_LOADER = "$(TEST_HOST)"; GENERATE_INFOPLIST_FILE = YES; IPHONEOS_DEPLOYMENT_TARGET = 17.0; PRODUCT_BUNDLE_IDENTIFIER = com.alexpintilie.habitquest.tests; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = 1; TEST_HOST = "$(BUILT_PRODUCTS_DIR)/HabitQuest.app/HabitQuest"; }; name = Debug; };
+		000000000000000000000119 = {isa = XCBuildConfiguration; buildSettings = { BUNDLE_LOADER = "$(TEST_HOST)"; GENERATE_INFOPLIST_FILE = YES; IPHONEOS_DEPLOYMENT_TARGET = 17.0; PRODUCT_BUNDLE_IDENTIFIER = com.alexpintilie.habitquest.tests; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = 1; TEST_HOST = "$(BUILT_PRODUCTS_DIR)/HabitQuest.app/HabitQuest"; }; name = Release; };
+		000000000000000000000120 = {isa = XCConfigurationList; buildConfigurations = (000000000000000000000118, 000000000000000000000119,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 		000000000000000000000018 = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

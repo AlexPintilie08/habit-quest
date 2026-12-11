@@ -60,6 +60,9 @@ begin
 
     insert into public.characters (user_id)
     values ('a1000000-0000-4000-8000-000000000001');
+
+    insert into public.character_equipment (user_id, slot, item_code)
+    values ('a1000000-0000-4000-8000-000000000001', 'corp', 'corp_aventurier');
 end;
 $$;
 
@@ -121,10 +124,13 @@ begin
         null;
     end;
 
-    insert into public.character_equipment (user_id, slot, item_code)
-    values (
-        'a1000000-0000-4000-8000-000000000001', 'corp', 'corp_aventurier'
-    );
+    if not exists (
+        select 1 from public.character_equipment
+        where user_id = 'a1000000-0000-4000-8000-000000000001'
+          and slot = 'corp' and item_code = 'corp_aventurier'
+    ) then
+        raise exception 'RLS a ascuns echipamentul propriu.';
+    end if;
 
     begin
         insert into public.character_equipment (user_id, slot, item_code)
@@ -133,8 +139,8 @@ begin
             'armaPrincipala',
             'sabie_fier'
         );
-        raise exception 'Character can equip an item absent from its inventory';
-    exception when foreign_key_violation then
+        raise exception 'Clientul nu trebuie să scrie direct în echipament.';
+    exception when insufficient_privilege then
         null;
     end;
 end;

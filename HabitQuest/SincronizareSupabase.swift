@@ -44,6 +44,7 @@ enum StareSincronizareSupabase: Equatable {
 final class SincronizareSupabase {
     private(set) var stare: StareSincronizareSupabase = .inactiva
     private(set) var numarConflicte = 0
+    private(set) var coduriObiecteDetinute: Set<String> = []
 
     @ObservationIgnored private let client: SupabaseClient
     @ObservationIgnored private let profil: ProfilLocalHabitQuest
@@ -65,6 +66,8 @@ final class SincronizareSupabase {
     @ObservationIgnored private var observatorPreferinte: NSObjectProtocol?
     @ObservationIgnored private var preferinteObservate: PreferinteProfil?
     @ObservationIgnored private var aplicaPreferinteDinCloud = false
+    @ObservationIgnored private var aplicaPersonajDinCloud: ((Personaj) -> Void)?
+    @ObservationIgnored private var personajAplicatDinCloud: Personaj?
 
     init?(profil: ProfilLocalHabitQuest, gestionar: GestionarObiceiuri, client: SupabaseClient? = ConfiguratieSupabase.client) {
         guard !profil.esteDemo,
@@ -77,6 +80,7 @@ final class SincronizareSupabase {
         self.utilizatorID = utilizatorID
         self.gestionar = gestionar
         jurnal = JurnalSincronizare.incarca(din: profil.defaults)
+        coduriObiecteDetinute = Set(profil.defaults.stringArray(forKey: CheiCacheCosmetice.inventar) ?? [])
         preferinteObservate = PreferinteProfil(defaults: profil.defaults)
         ascultaPreferinteleLocale()
         actualizeazaStareaDinJurnal()
@@ -120,6 +124,18 @@ final class SincronizareSupabase {
         programeazaSincronizarea()
     }
 
+    func seteazaAplicareaPersonajului(_ aplica: @escaping (Personaj) -> Void) {
+        aplicaPersonajDinCloud = aplica
+    }
+
+    func observaSchimbareaLocalaPersonaj(_ personaj: Personaj) {
+        if let personajAplicatDinCloud {
+            self.personajAplicatDinCloud = nil
+            if personajAplicatDinCloud == personaj { return }
+        }
+        programeazaSincronizarea()
+    }
+
     func sincronizeazaAcum() {
         programeazaSincronizarea()
     }
@@ -153,6 +169,19 @@ final class SincronizareSupabase {
             guard sesiuneaEsteValida else { return }
             aplica(cloud.stare)
             await aplicaPreferinteRemote(cloud.preferinte, suprascrie: true)
+            let personajLocal = StocarePersonaj.incarca(din: profil.defaults)
+            var personajRezolvat = personajPentruPastrareaDatelorIndependente(
+                local: personajLocal,
+                cloud: cloud.personaj ?? Personaj()
+            )
+            personajRezolvat = MaparePersonajSincronizare.pastreazaEchipamenteLocaleNedetinute(
+                din: personajLocal,
+                peste: personajRezolvat,
+                coduriDetinute: cloud.coduriDetinute,
+                sloturiCatalog: cloud.sloturiCatalog
+            )
+            aplicaPersonaj(personajRezolvat)
+            jurnal.personajConfirmat = cloud.personaj ?? Personaj()
             jurnal.stareConfirmata = normalizeaza(gestionar.stare)
             actualizeazaReviziile(cu: cloud.reviziile)
             jurnal.conflicte.removeAll()
@@ -161,6 +190,7 @@ final class SincronizareSupabase {
             jurnal.loturi.removeAll()
             salveazaJurnal()
             stare = .sincronizata(Date())
+            await sincronizeazaAcumSiAsteapta()
         } catch {
             guard !Task.isCancelled else { return }
             seteazaEroare(error)
@@ -173,6 +203,7 @@ final class SincronizareSupabase {
             let cloud = try await incarcaDateRemote()
             guard sesiuneaEsteValida else { return }
             jurnal.stareConfirmata = cloud.stare
+            jurnal.personajConfirmat = cloud.personaj ?? Personaj()
             actualizeazaReviziile(cu: cloud.reviziile)
             jurnal.conflicte.removeAll()
             jurnal.importLocalNecesara = false
@@ -238,6 +269,7 @@ final class SincronizareSupabase {
             try Task.checkCancellation()
             guard sesiuneaEsteValida else { stare = .inactiva; return }
             guard await sincronizeazaProfilSiPreferinte(cu: cloud) else { return }
+            guard await sincronizeazaPersonaj(cu: cloud) else { return }
             let local = normalizeaza(gestionar.stare)
 
             guard let confirmata = jurnal.stareConfirmata else {
@@ -328,11 +360,11 @@ final class SincronizareSupabase {
                         confirmaPreferintaSincronizata(operatie)
                     }
                 }
-                let conflicteProfil = rezultat.conflicte.filter {
-                    $0.tip == "profile" || $0.tip == "preferences"
+                let conflicteDeReconciliat = rezultat.conflicte.filter {
+                    ["profile", "preferences", "character", "equipment"].contains($0.tip)
                 }
                 let conflicteHabit = rezultat.conflicte.filter {
-                    $0.tip != "profile" && $0.tip != "preferences"
+                    !["profile", "preferences", "character", "equipment"].contains($0.tip)
                 }
                 jurnal.conflicte.formUnion(conflicteHabit.map {
                     cheieRevizie(tip: $0.tip, cheie: $0.cheie)
@@ -340,7 +372,7 @@ final class SincronizareSupabase {
                 jurnal.loturi.removeFirst()
                 salveazaJurnal()
 
-                if !conflicteProfil.isEmpty {
+                if !conflicteDeReconciliat.isEmpty {
                     jurnal.loturi.removeAll()
                     cereAltaSincronizare = true
                     salveazaJurnal()
@@ -371,6 +403,10 @@ final class SincronizareSupabase {
         async let cladiri: [RandCladireRemote] = incarcaPagini("village_buildings")
         async let profiluri: [RandProfilRemote] = incarcaPagini("profiles")
         async let preferinte: [RandPreferinteRemote] = incarcaPagini("profile_preferences")
+        async let personaje: [RandPersonajRemote] = incarcaPagini("characters")
+        async let echipamente: [RandEchipamentRemote] = incarcaPagini("character_equipment")
+        async let inventar: [RandInventarCosmeticRemote] = incarcaPagini("cosmetic_inventory")
+        async let catalog: [RandCatalogCosmeticRemote] = incarcaCatalogCosmetic()
 
         return try await DateCloud(
             obiceiuri: obiceiuri,
@@ -380,6 +416,10 @@ final class SincronizareSupabase {
             cladiri: cladiri,
             profiluri: profiluri,
             preferinte: preferinte,
+            personaje: personaje,
+            echipamente: echipamente,
+            inventar: inventar,
+            catalog: catalog,
             utilizatorID: utilizatorID
         )
     }
@@ -428,6 +468,159 @@ final class SincronizareSupabase {
         ))
         salveazaJurnal()
         return await trimiteLoturileSalvate()
+    }
+
+    private func sincronizeazaPersonaj(cu cloud: DateCloud) async -> Bool {
+        guard sesiuneaEsteValida else { return false }
+        coduriObiecteDetinute = cloud.coduriDetinute
+        profil.defaults.set(cloud.coduriDetinute.sorted(), forKey: CheiCacheCosmetice.inventar)
+        if let date = try? JSONEncoder().encode(cloud.sloturiCatalog) {
+            profil.defaults.set(date, forKey: CheiCacheCosmetice.catalog)
+        }
+        actualizeazaReviziile(cu: cloud.reviziile)
+
+        let personajLocal = StocarePersonaj.incarca(din: profil.defaults)
+        let areConfiguratieLocala = StocarePersonaj.areConfiguratieSalvata(in: profil.defaults)
+
+        if jurnal.personajConfirmat == nil {
+            if let personajCloud = cloud.personaj {
+                if areConfiguratieLocala,
+                   personajLocal != Personaj(),
+                   personajLocal != personajCloud {
+                    jurnal.personajConfirmat = personajCloud
+                    jurnal.conflicte.insert("character:initial")
+                    numarConflicte = jurnal.conflicte.count
+                    salveazaJurnal()
+                    stare = .conflict
+                    return false
+                }
+
+                let personajAplicat = MaparePersonajSincronizare.pastreazaEchipamenteLocaleNedetinute(
+                    din: personajLocal,
+                    peste: personajCloud,
+                    coduriDetinute: cloud.coduriDetinute,
+                    sloturiCatalog: cloud.sloturiCatalog
+                )
+                aplicaPersonaj(personajAplicat)
+                jurnal.personajConfirmat = personajCloud
+            } else {
+                jurnal.personajConfirmat = Personaj()
+            }
+            salveazaJurnal()
+        }
+
+        let confirmat = jurnal.personajConfirmat ?? Personaj()
+        let personajCloud = cloud.personaj ?? Personaj()
+        let rezultat = MaparePersonajSincronizare.imbina(
+            local: StocarePersonaj.incarca(din: profil.defaults),
+            confirmat: confirmat,
+            cloud: personajCloud,
+            coduriDetinute: cloud.coduriDetinute,
+            sloturiCatalog: cloud.sloturiCatalog
+        )
+        jurnal.echipamenteIncompatibile = rezultat.echipamenteIncompatibile
+
+        if rezultat.personaj != StocarePersonaj.incarca(din: profil.defaults) {
+            aplicaPersonaj(rezultat.personaj)
+        }
+
+        if !rezultat.conflicte.isEmpty {
+            jurnal.personajConfirmat = personajCloud
+            jurnal.conflicte.formUnion(rezultat.conflicte)
+            numarConflicte = jurnal.conflicte.count
+            salveazaJurnal()
+            stare = .conflict
+            return false
+        }
+
+        let creeazaPersonajRemote = cloud.personaj == nil
+            && (!rezultat.campuriDeTrimis.isEmpty || !rezultat.sloturiDeTrimis.isEmpty)
+        var operatii = [OperatieSincronizare]()
+        if creeazaPersonajRemote {
+            let payload = PatchPersonajSincronizare(
+                personaj: rezultat.personaj,
+                campuri: Set(CampPersonajSincronizabil.allCases)
+            )
+            operatii.append(OperatieSincronizare(
+                tip: "character",
+                cheie: utilizatorID.uuidString.lowercased(),
+                revizieDeBaza: 0,
+                date: .personaj(payload)
+            ))
+        } else if !rezultat.campuriDeTrimis.isEmpty {
+            let cheie = utilizatorID.uuidString.lowercased()
+            let cheieReviziePersonaj = cheieRevizie(tip: "character", cheie: cheie)
+            operatii.append(OperatieSincronizare(
+                tip: "character",
+                cheie: cheie,
+                revizieDeBaza: cloud.reviziile[cheieReviziePersonaj] ?? 0,
+                date: .personaj(PatchPersonajSincronizare(
+                    personaj: rezultat.personaj,
+                    campuri: rezultat.campuriDeTrimis
+                ))
+            ))
+        }
+
+        for slot in rezultat.sloturiDeTrimis.sorted(by: { $0.rawValue < $1.rawValue }) {
+            let identificator = rezultat.personaj.echipament.obiect(in: slot)?.identificatorObiect
+            let cheieRevizieEchipament = cheieRevizie(tip: "equipment", cheie: slot.rawValue)
+            operatii.append(OperatieSincronizare(
+                tip: "equipment",
+                cheie: slot.rawValue,
+                revizieDeBaza: cloud.reviziile[cheieRevizieEchipament] ?? 0,
+                date: .echipament(PatchEchipamentSincronizare(
+                    identificatorObiect: identificator,
+                    esteEchipat: identificator != nil
+                ))
+            ))
+        }
+
+        guard !operatii.isEmpty else {
+            jurnal.personajConfirmat = rezultat.baza
+            salveazaJurnal()
+            return true
+        }
+
+        jurnal.loturi.append(contentsOf: imparteInLoturi(
+            operatii,
+            functieRPC: "apply_profile_sync_batch"
+        ))
+        salveazaJurnal()
+        guard await trimiteLoturileSalvate() else { return false }
+
+        var bazaConfirmata = rezultat.baza
+        if creeazaPersonajRemote {
+            for camp in CampPersonajSincronizabil.allCases {
+                MaparePersonajSincronizare.copiaza(camp, din: rezultat.personaj, in: &bazaConfirmata)
+            }
+        }
+        jurnal.personajConfirmat = bazaConfirmata
+        salveazaJurnal()
+        return true
+    }
+
+    private func personajPentruPastrareaDatelorIndependente(
+        local: Personaj,
+        cloud: Personaj
+    ) -> Personaj {
+        if jurnal.conflicte.contains("character:initial") { return cloud }
+
+        var rezultat = local
+        for camp in CampPersonajSincronizabil.allCases
+        where jurnal.conflicte.contains("character:\(camp.rawValue)") {
+            MaparePersonajSincronizare.copiaza(camp, din: cloud, in: &rezultat)
+        }
+        for slot in SlotEchipament.allCases
+        where jurnal.conflicte.contains("equipment:\(slot.rawValue)") {
+            MaparePersonajSincronizare.copiazaEchipament(din: cloud, slot: slot, in: &rezultat)
+        }
+        return rezultat
+    }
+
+    private func aplicaPersonaj(_ personaj: Personaj) {
+        personajAplicatDinCloud = personaj
+        StocarePersonaj.salveaza(personaj, in: profil.defaults)
+        aplicaPersonajDinCloud?(personaj)
     }
 
     private func aplicaPreferinteRemote(_ cloud: PreferinteProfil, suprascrie: Bool = false) async {
@@ -545,10 +738,20 @@ final class SincronizareSupabase {
         return rezultat
     }
 
+    private func incarcaCatalogCosmetic() async throws -> [RandCatalogCosmeticRemote] {
+        try Task.checkCancellation()
+        guard sesiuneaEsteValida else { throw CancellationError() }
+        return try await client.from("cosmetic_catalog")
+            .select("item_code,slot")
+            .eq("is_available", value: true)
+            .execute()
+            .value
+    }
+
     private func pornesteRealtime() async {
         guard sesiuneaEsteValida, canal == nil else { return }
         let canalNou = client.channel("habit-sync-\(utilizatorID.uuidString)")
-        let tabele = ["profiles", "profile_preferences", "habits", "habit_completions", "daily_snapshots", "daily_snapshot_entries", "village_buildings"]
+        let tabele = ["profiles", "profile_preferences", "habits", "habit_completions", "daily_snapshots", "daily_snapshot_entries", "village_buildings", "characters", "character_equipment", "cosmetic_inventory"]
         let fluxuri = tabele.map { tabel in
             canalNou.postgresChange(
                 AnyAction.self,
@@ -673,6 +876,11 @@ final class SincronizareSupabase {
         try FileManager.default.copyItem(at: sursa, to: destinatie)
         _ = try StocareObiceiuriJSON.pregatesteImportul(Data(contentsOf: destinatie))
     }
+}
+
+private enum CheiCacheCosmetice {
+    static let inventar = "habitquest.cosmetics.inventory.v1"
+    static let catalog = "habitquest.cosmetics.catalog.v1"
 }
 
 private enum CampPreferintaProfil: String, CaseIterable {
@@ -808,21 +1016,60 @@ private struct PreferinteProfil: Equatable {
     }
 }
 
-private struct JurnalSincronizare: Codable {
+struct JurnalSincronizare: Codable {
     var stareConfirmata: StareObiceiuri?
+    var personajConfirmat: Personaj?
     var reviziile: [String: Int64] = [:]
     var loturi: [LotSincronizare] = []
     var conflicte: Set<String> = []
+    var echipamenteIncompatibile: Set<String> = []
     var importLocalNecesara = false
     var ultimaSincronizare: Date?
     private var campuriPreferinteAsteptare: Set<String>?
 
-    var campuriPreferinteInAsteptare: Set<CampPreferintaProfil> {
+    private enum CodingKeys: String, CodingKey {
+        case stareConfirmata
+        case personajConfirmat
+        case reviziile
+        case loturi
+        case conflicte
+        case echipamenteIncompatibile
+        case importLocalNecesara
+        case ultimaSincronizare
+        case campuriPreferinteAsteptare
+    }
+
+    fileprivate var campuriPreferinteInAsteptare: Set<CampPreferintaProfil> {
         get { Set((campuriPreferinteAsteptare ?? []).compactMap(CampPreferintaProfil.init(rawValue:))) }
         set { campuriPreferinteAsteptare = Set(newValue.map(\.rawValue)) }
     }
 
     private static let cheie = "habitquest.sync.journal.v1"
+
+    init() {
+        stareConfirmata = nil
+        personajConfirmat = nil
+        reviziile = [:]
+        loturi = []
+        conflicte = []
+        echipamenteIncompatibile = []
+        importLocalNecesara = false
+        ultimaSincronizare = nil
+        campuriPreferinteAsteptare = nil
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        stareConfirmata = try container.decodeIfPresent(StareObiceiuri.self, forKey: .stareConfirmata)
+        personajConfirmat = try container.decodeIfPresent(Personaj.self, forKey: .personajConfirmat)
+        reviziile = try container.decodeIfPresent([String: Int64].self, forKey: .reviziile) ?? [:]
+        loturi = try container.decodeIfPresent([LotSincronizare].self, forKey: .loturi) ?? []
+        conflicte = try container.decodeIfPresent(Set<String>.self, forKey: .conflicte) ?? []
+        echipamenteIncompatibile = try container.decodeIfPresent(Set<String>.self, forKey: .echipamenteIncompatibile) ?? []
+        importLocalNecesara = try container.decodeIfPresent(Bool.self, forKey: .importLocalNecesara) ?? false
+        ultimaSincronizare = try container.decodeIfPresent(Date.self, forKey: .ultimaSincronizare)
+        campuriPreferinteAsteptare = try container.decodeIfPresent(Set<String>.self, forKey: .campuriPreferinteAsteptare)
+    }
 
     static func incarca(din defaults: UserDefaults) -> Self {
         guard let date = defaults.data(forKey: cheie),
@@ -836,7 +1083,7 @@ private struct JurnalSincronizare: Codable {
     }
 }
 
-private struct LotSincronizare: Codable {
+struct LotSincronizare: Codable {
     let pOperationID: UUID
     let pOperations: [OperatieSincronizare]
     private var functieSalvata: String?
@@ -871,7 +1118,7 @@ private struct ParametriLotSincronizare: Encodable {
     }
 }
 
-private struct OperatieSincronizare: Codable {
+struct OperatieSincronizare: Codable {
     let tip: String
     let cheie: String
     let revizieDeBaza: Int64
@@ -905,6 +1152,8 @@ private struct OperatieSincronizare: Codable {
         case "building": date = .cladire(try CladireSyncPayload(from: dataContainer))
         case "profile": date = .profil(try ProfilSyncPayload(from: dataContainer))
         case "preferences": date = .preferinte(try PreferinteSyncPatch(from: dataContainer))
+        case "character": date = .personaj(try PatchPersonajSincronizare(from: dataContainer))
+        case "equipment": date = .echipament(try PatchEchipamentSincronizare(from: dataContainer))
         default: throw DecodingError.dataCorruptedError(forKey: .tip, in: container, debugDescription: "Tip de operație necunoscut.")
         }
     }
@@ -917,13 +1166,15 @@ private struct OperatieSincronizare: Codable {
     }
 }
 
-private enum PayloadSincronizare: Encodable {
+enum PayloadSincronizare: Encodable {
     case obicei(ObiceiSyncPayload)
     case completare(CompletareSyncPayload)
     case instantaneu(InstantaneuSyncPayload)
     case cladire(CladireSyncPayload)
     case profil(ProfilSyncPayload)
     case preferinte(PreferinteSyncPatch)
+    case personaj(PatchPersonajSincronizare)
+    case echipament(PatchEchipamentSincronizare)
 
     func encode(to encoder: Encoder) throws {
         switch self {
@@ -933,11 +1184,13 @@ private enum PayloadSincronizare: Encodable {
         case let .cladire(valoare): try valoare.encode(to: encoder)
         case let .profil(valoare): try valoare.encode(to: encoder)
         case let .preferinte(valoare): try valoare.encode(to: encoder)
+        case let .personaj(valoare): try valoare.encode(to: encoder)
+        case let .echipament(valoare): try valoare.encode(to: encoder)
         }
     }
 }
 
-private struct ObiceiSyncPayload: Codable {
+struct ObiceiSyncPayload: Codable {
     let id: UUID
     let nume: String
     let tip: String
@@ -959,7 +1212,7 @@ private struct ObiceiSyncPayload: Codable {
     }
 }
 
-private struct CompletareSyncPayload: Codable {
+struct CompletareSyncPayload: Codable {
     let obiceiID: UUID
     let zi: String
     let rezultat: String
@@ -972,7 +1225,7 @@ private struct CompletareSyncPayload: Codable {
     }
 }
 
-private struct IntrareSyncPayload: Codable {
+struct IntrareSyncPayload: Codable {
     let obiceiID: UUID
     let nume: String?
     let tip: String?
@@ -990,7 +1243,7 @@ private struct IntrareSyncPayload: Codable {
     }
 }
 
-private struct InstantaneuSyncPayload: Codable {
+struct InstantaneuSyncPayload: Codable {
     let zi: String
     let esteFinalizat: Bool
     let intrari: [IntrareSyncPayload]
@@ -1001,7 +1254,7 @@ private struct InstantaneuSyncPayload: Codable {
     }
 }
 
-private struct CladireSyncPayload: Codable {
+struct CladireSyncPayload: Codable {
     let obiceiID: UUID
     let tip: String
     let x: Double
@@ -1012,12 +1265,12 @@ private struct CladireSyncPayload: Codable {
     }
 }
 
-private struct ProfilSyncPayload: Codable {
+struct ProfilSyncPayload: Codable {
     let numeAfisat: String
     enum CodingKeys: String, CodingKey { case numeAfisat = "display_name" }
 }
 
-private struct PreferinteSyncPatch: Codable {
+struct PreferinteSyncPatch: Codable {
     let tema: String?
     let modAspect: String?
     let accent: String?
@@ -1157,11 +1410,60 @@ private struct RandPreferinteRemote: Decodable {
     }
 }
 
+private struct RandPersonajRemote: Decodable {
+    let nume: String?
+    let clasa: String?
+    let gen: String?
+    let appearance: AspectPersonajSincronizare?
+    let palette: PaletaPersonaj?
+    let revizie: Int64
+
+    enum CodingKeys: String, CodingKey {
+        case nume = "display_name"
+        case clasa = "character_class"
+        case gen = "gender"
+        case appearance
+        case palette
+        case revizie = "revision"
+    }
+}
+
+private struct RandEchipamentRemote: Decodable {
+    let slot: String
+    let identificatorObiect: String?
+    let stersLa: String?
+    let revizie: Int64
+
+    enum CodingKeys: String, CodingKey {
+        case slot
+        case identificatorObiect = "item_code"
+        case stersLa = "deleted_at"
+        case revizie = "revision"
+    }
+}
+
+private struct RandInventarCosmeticRemote: Decodable {
+    let identificatorObiect: String
+    enum CodingKeys: String, CodingKey { case identificatorObiect = "item_code" }
+}
+
+private struct RandCatalogCosmeticRemote: Decodable {
+    let identificatorObiect: String
+    let slot: String
+    enum CodingKeys: String, CodingKey {
+        case identificatorObiect = "item_code"
+        case slot
+    }
+}
+
 private struct DateCloud {
     let stare: StareObiceiuri
     let reviziile: [String: Int64]
     let areDateAplicatie: Bool
     let preferinte: PreferinteProfil
+    let personaj: Personaj?
+    let coduriDetinute: Set<String>
+    let sloturiCatalog: [String: String]
 
     init(
         obiceiuri: [RandObiceiRemote],
@@ -1171,6 +1473,10 @@ private struct DateCloud {
         cladiri: [RandCladireRemote],
         profiluri: [RandProfilRemote],
         preferinte profilPreferinte: [RandPreferinteRemote],
+        personaje: [RandPersonajRemote],
+        echipamente: [RandEchipamentRemote],
+        inventar: [RandInventarCosmeticRemote],
+        catalog: [RandCatalogCosmeticRemote],
         utilizatorID: UUID
     ) throws {
         var revizii: [String: Int64] = [:]
@@ -1185,6 +1491,49 @@ private struct DateCloud {
             nume: profiluri.first?.numeAfisat ?? "",
             preferinte: profilPreferinte.first
         )
+
+        coduriDetinute = Set(inventar.map(\.identificatorObiect))
+        sloturiCatalog = Dictionary(uniqueKeysWithValues: catalog.map {
+            ($0.identificatorObiect, $0.slot)
+        })
+
+        if let randPersonaj = personaje.first {
+            let personajImplicit = Personaj()
+            var echipament = ConfiguratieEchipament.initiala
+            for rand in echipamente {
+                guard let slot = SlotEchipament(rawValue: rand.slot) else {
+                    throw EroareConversieSincronizare.dateInvalide
+                }
+                revizii[cheieRevizie(tip: "equipment", cheie: slot.rawValue)] = rand.revizie
+                guard rand.stersLa == nil, let identificator = rand.identificatorObiect else { continue }
+                echipament.obiecteEchipate.removeAll { $0.slot == slot }
+                echipament.obiecteEchipate.append(
+                    ObiectEchipat(slot: slot, identificatorObiect: identificator)
+                )
+            }
+            let aparitie = randPersonaj.appearance
+            let clasa = try parseazaEnum(randPersonaj.clasa, transformare: ClasaPersonaj.init(rawValue:))
+            let gen = try parseazaEnum(randPersonaj.gen, transformare: GenPersonaj.init(rawValue:))
+            personaj = Personaj(
+                id: aparitie?.identificator ?? Personaj.idPrincipal,
+                nume: randPersonaj.nume ?? personajImplicit.nume,
+                clasa: clasa ?? personajImplicit.clasa,
+                gen: gen ?? personajImplicit.gen,
+                trasaturi: aparitie?.trasaturi ?? personajImplicit.trasaturi,
+                paleta: randPersonaj.palette ?? personajImplicit.paleta,
+                aspect: aparitie?.aspect ?? personajImplicit.aspect,
+                echipament: echipament
+            )
+            revizii[cheieRevizie(tip: "character", cheie: cheieProfil)] = randPersonaj.revizie
+        } else {
+            personaj = nil
+            for rand in echipamente {
+                guard let slot = SlotEchipament(rawValue: rand.slot) else {
+                    throw EroareConversieSincronizare.dateInvalide
+                }
+                revizii[cheieRevizie(tip: "equipment", cheie: slot.rawValue)] = rand.revizie
+            }
+        }
         let modeleObiceiuri = try obiceiuri.compactMap { rand -> Obicei? in
             revizii[cheieRevizie(tip: "habit", cheie: rand.id.uuidString)] = rand.revizie
             guard rand.stersLa == nil else { return nil }

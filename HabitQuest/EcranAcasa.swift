@@ -91,7 +91,9 @@ struct EcranAcasa: View {
                 esteActiv: filaSelectata == .character,
                 progresie: motorProgresie,
                 personaj: $personaj,
-                defaults: profilLocal.defaults
+                coduriObiecteDetinute: profilLocal.esteDemo
+                    ? nil
+                    : sincronizare?.coduriObiecteDetinute ?? []
             )
                 .tabItem {
                     Label(
@@ -129,6 +131,13 @@ struct EcranAcasa: View {
         .defaultAppStorage(profilLocal.defaults)
         .onAppear {
             motorProgresie.reconciliaza(cu: gestionarObiceiuri.stare)
+            sincronizare?.seteazaAplicareaPersonajului { personajNou in
+                personaj = personajNou
+            }
+        }
+        .onChange(of: personaj) { _, personajNou in
+            StocarePersonaj.salveaza(personajNou, in: profilLocal.defaults)
+            sincronizare?.observaSchimbareaLocalaPersonaj(personajNou)
         }
         .onChange(of: gestionarObiceiuri.stare) { _, stare in
             motorProgresie.reconciliaza(cu: stare)

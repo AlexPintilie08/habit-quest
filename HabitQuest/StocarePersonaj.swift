@@ -3,6 +3,13 @@ import Foundation
 enum StocarePersonaj {
     static let cheieConfiguratie = "personajCodificat"
 
+    static func areConfiguratieSalvata(in defaults: UserDefaults = .standard) -> Bool {
+        defaults.data(forKey: cheieConfiguratie) != nil
+            || defaults.object(forKey: "numeErou") != nil
+            || defaults.object(forKey: "nuantaPar") != nil
+            || defaults.object(forKey: "nuantaLama") != nil
+    }
+
     static func incarca(din defaults: UserDefaults = .standard) -> Personaj {
         if let date = defaults.data(forKey: cheieConfiguratie),
            let personaj = try? JSONDecoder().decode(Personaj.self, from: date) {
