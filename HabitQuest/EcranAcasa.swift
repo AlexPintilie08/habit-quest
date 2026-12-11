@@ -12,10 +12,24 @@ private enum FilaAcasa: Hashable {
 struct EcranAcasa: View {
     @Environment(\.culoriHabitQuest) private var culori
 
+    let autentificare: GestionarAutentificare?
+    let esteDemo: Bool
+    let iesireDemo: () -> Void
+
     @State private var filaSelectata = FilaAcasa.today
     @State private var gestionarObiceiuri = GestionarObiceiuri()
     @State private var motorProgresie = MotorProgresie()
     @State private var personaj = StocarePersonaj.incarca()
+
+    init(
+        autentificare: GestionarAutentificare? = nil,
+        esteDemo: Bool = false,
+        iesireDemo: @escaping () -> Void = {}
+    ) {
+        self.autentificare = autentificare
+        self.esteDemo = esteDemo
+        self.iesireDemo = iesireDemo
+    }
 
     var body: some View {
         TabView(selection: $filaSelectata) {
@@ -70,7 +84,12 @@ struct EcranAcasa: View {
                 }
                 .tag(FilaAcasa.character)
 
-            EcranSetari(gestionar: gestionarObiceiuri)
+            EcranSetari(
+                gestionar: gestionarObiceiuri,
+                autentificare: autentificare,
+                esteDemo: esteDemo,
+                iesireDemo: iesireDemo
+            )
                 .tabItem {
                     Label(
                         "Setări",

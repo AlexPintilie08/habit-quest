@@ -60,12 +60,19 @@ struct EcranProfilLocal: View {
 }
 
 struct EcranContDemo: View {
+    let iesireDemo: () -> Void
+
+    init(iesireDemo: @escaping () -> Void = {}) {
+        self.iesireDemo = iesireDemo
+    }
+
     var body: some View {
         PaginaSetari("Administrare cont") {
             Section {
                 LabeledContent("Mod", value: "Demo local")
+                Button("Ieși din Demo", role: .destructive, action: iesireDemo)
             } footer: {
-                Text("Poți folosi Habit Quest fără cont. Secțiunea de mai jos arată acțiunile rezervate unui cont viitor.")
+                Text("Datele Demo rămân salvate local pe acest dispozitiv.")
             }
 
             Section {
@@ -77,6 +84,31 @@ struct EcranContDemo: View {
                     .disabled(true)
             } header: {
                 Text("Indisponibil în demo")
+            }
+        }
+    }
+}
+
+struct EcranContAutentificat: View {
+    @Environment(\.culoriHabitQuest) private var culori
+    let autentificare: GestionarAutentificare
+
+    var body: some View {
+        PaginaSetari("Administrare cont") {
+            Section("Cont Habit Quest") {
+                LabeledContent("Email", value: autentificare.sesiune?.user.email ?? "Necunoscut")
+
+                if let mesaj = autentificare.mesaj {
+                    Text(mesaj)
+                        .foregroundStyle(culori.textSecundar)
+                }
+            }
+
+            Section {
+                Button("Deconectare", role: .destructive) {
+                    Task { await autentificare.deconecteaza() }
+                }
+                .disabled(autentificare.proceseaza)
             }
         }
     }

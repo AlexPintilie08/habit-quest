@@ -1,15 +1,33 @@
 import SwiftUI
 
-struct EcranAutentificareDemo: View {
+private enum ModAutentificare {
+    case conectare
+    case inregistrare
+}
+
+struct EcranAutentificare: View {
     @Environment(\.culoriHabitQuest) private var culori
-    @Environment(\.dynamicTypeSize) private var marimeText
     @AppStorage("vibratiiActive") private var vibratiiActive = true
 
-    let autentificaDemo: () -> Void
+    let autentificare: GestionarAutentificare
+    let continuaDemo: () -> Void
+
+    @State private var email = ""
+    @State private var parola = ""
+    @State private var confirmaParola = ""
+    @State private var mod = ModAutentificare.conectare
+    @State private var afiseazaResetare = false
+
+    private var esteInregistrare: Bool { mod == .inregistrare }
+    private var formularValid: Bool {
+        !email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && !parola.isEmpty
+            && (!esteInregistrare || parola == confirmaParola)
+    }
 
     var body: some View {
         GeometryReader { geometrie in
-            let inaltimeImagine = min(max(geometrie.size.height * 0.34, 180), 280)
+            let inaltimeImagine = min(max(geometrie.size.height * 0.3, 150), 250)
             let latimeImagine = min(
                 inaltimeImagine * 1122 / 1402,
                 max(0, geometrie.size.width - SpatiiHabitQuest.margineEcran * 2)
@@ -17,8 +35,6 @@ struct EcranAutentificareDemo: View {
 
             ScrollView {
                 VStack(spacing: 0) {
-                    Spacer(minLength: 0)
-
                     Image("IlustratieCastelPoveste")
                         .resizable()
                         .scaledToFit()
@@ -31,7 +47,7 @@ struct EcranAutentificareDemo: View {
                             .foregroundStyle(culori.textPrincipal)
                             .accessibilityAddTraits(.isHeader)
 
-                        Text("Aventura ta incepe aici")
+                        Text(esteInregistrare ? "Creează-ți contul" : "Aventura ta începe aici")
                             .font(TipografieHabitQuest.corp)
                             .foregroundStyle(culori.textSecundar)
                     }
@@ -39,95 +55,222 @@ struct EcranAutentificareDemo: View {
                     .padding(.top, SpatiiHabitQuest.normal)
                     .padding(.bottom, SpatiiHabitQuest.sectiune)
 
-                    VStack(spacing: 0) {
-                        randIndisponibil("Continue with Apple", simbol: "apple.logo")
-                        Divider().padding(.leading, 48)
-                        randIndisponibil("Continue with Google", sigla: "SiglaGoogle")
-                        Divider().padding(.leading, 48)
-                        randIndisponibil("Continue with Facebook", sigla: "SiglaFacebook")
-                        Divider().padding(.leading, 48)
-                        randIndisponibil("Sign in with Microsoft", sigla: "SiglaMicrosoft")
+                    VStack(spacing: SpatiiHabitQuest.normal) {
+                        TextField("Email", text: $email)
+                            .textContentType(.emailAddress)
+                            .keyboardType(.emailAddress)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .submitLabel(.next)
+                            .textFieldStyle(.roundedBorder)
+
+                        SecureField("Parolă", text: $parola)
+                            .textContentType(esteInregistrare ? .newPassword : .password)
+                            .submitLabel(esteInregistrare ? .next : .go)
+                            .textFieldStyle(.roundedBorder)
+
+                        if esteInregistrare {
+                            SecureField("Confirmă parola", text: $confirmaParola)
+                                .textContentType(.newPassword)
+                                .submitLabel(.go)
+                                .textFieldStyle(.roundedBorder)
+                        }
+
+                        if let mesaj = autentificare.mesaj {
+                            Text(mesaj)
+                                .font(TipografieHabitQuest.detaliu)
+                                .foregroundStyle(culori.textSecundar)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .accessibilityAddTraits(.updatesFrequently)
+                        }
+
+                        if !autentificare.esteConfigurat {
+                            Label(
+                                "Conectarea online nu este configurată. Modul Demo rămâne disponibil.",
+                                systemImage: "info.circle"
+                            )
+                            .font(TipografieHabitQuest.detaliu)
+                            .foregroundStyle(culori.textSecundar)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+
+                        butonAutentificare
+
+                        if !esteInregistrare {
+                            Button("Ai uitat parola?") {
+                                autentificare.curataMesajul()
+                                afiseazaResetare = true
+                            }
+                            .disabled(!autentificare.esteConfigurat)
+                        }
+
+                        Button(esteInregistrare ? "Am deja un cont" : "Creează un cont") {
+                            autentificare.curataMesajul()
+                            mod = esteInregistrare ? .conectare : .inregistrare
+                            parola = ""
+                            confirmaParola = ""
+                        }
+                        .font(TipografieHabitQuest.detaliu.weight(.medium))
                     }
                     .padding(.horizontal, SpatiiHabitQuest.normal)
-                    .background(
-                        culori.suprafataSecundara,
-                        in: RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    )
 
-                    butonLoginDemo
-                        .padding(.top, SpatiiHabitQuest.sectiune)
+                    Button {
+                        FeedbackHabitQuest.reda(.succes, activ: vibratiiActive)
+                        continuaDemo()
+                    } label: {
+                        Label("Continuă în Demo", systemImage: "house.fill")
+                            .frame(maxWidth: .infinity, minHeight: SpatiiHabitQuest.zonaInteractivaMinima)
+                            .foregroundStyle(culori.textPeAccent)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .tint(culori.actiune)
+                    .padding(.top, SpatiiHabitQuest.sectiune)
 
-                    Spacer(minLength: 0)
+                    Spacer(minLength: SpatiiHabitQuest.sectiune)
                 }
                 .padding(.horizontal, SpatiiHabitQuest.margineEcran)
-                .padding(.vertical, SpatiiHabitQuest.sectiune)
+                .padding(.vertical, SpatiiHabitQuest.normal)
                 .frame(maxWidth: 480)
                 .frame(maxWidth: .infinity)
-                .frame(minHeight: geometrie.size.height)
             }
             .scrollIndicators(.hidden)
+            .scrollDismissesKeyboard(.interactively)
         }
         .background(culori.fundalPrincipal.ignoresSafeArea())
+        .sheet(isPresented: $afiseazaResetare) {
+            NavigationStack {
+                EcranResetareParola(autentificare: autentificare, email: email)
+            }
+            .presentationDetents([.medium, .large])
+        }
     }
 
-    private var butonLoginDemo: some View {
+    private var butonAutentificare: some View {
         Button {
-            FeedbackHabitQuest.reda(.succes, activ: vibratiiActive)
-            autentificaDemo()
+            FeedbackHabitQuest.reda(.selectie, activ: vibratiiActive)
+            Task {
+                if esteInregistrare {
+                    await autentificare.inregistreaza(email: email, parola: parola)
+                } else {
+                    await autentificare.autentifica(email: email, parola: parola)
+                }
+            }
         } label: {
-            Label("Login Demo", systemImage: "house.fill")
-                .frame(maxWidth: .infinity, minHeight: SpatiiHabitQuest.zonaInteractivaMinima)
-                .foregroundStyle(culori.textPeAccent)
+            Group {
+                if autentificare.proceseaza {
+                    ProgressView()
+                        .tint(culori.textPeAccent)
+                } else {
+                    Text(esteInregistrare ? "Creează cont" : "Autentificare")
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: SpatiiHabitQuest.zonaInteractivaMinima)
+            .foregroundStyle(culori.textPeAccent)
         }
         .buttonStyle(.borderedProminent)
         .controlSize(.large)
         .tint(culori.actiune)
+        .disabled(!formularValid || autentificare.proceseaza || !autentificare.esteConfigurat)
     }
+}
 
-    @ViewBuilder
-    private func randIndisponibil(
-        _ titlu: String,
-        sigla: String? = nil,
-        simbol: String? = nil
-    ) -> some View {
-        HStack(spacing: SpatiiHabitQuest.normal) {
-            Group {
-                if let sigla {
-                    Image(sigla)
-                        .resizable()
-                        .renderingMode(.original)
-                        .scaledToFit()
-                } else if let simbol {
-                    Image(systemName: simbol)
-                        .resizable()
-                        .renderingMode(.original)
-                        .scaledToFit()
-                        .padding(SpatiiHabitQuest.mic)
-                        .foregroundStyle(culori.textPrincipal)
+private struct EcranResetareParola: View {
+    @Environment(\.culoriHabitQuest) private var culori
+    @Environment(\.dismiss) private var inchide
+
+    let autentificare: GestionarAutentificare
+    @State var email: String
+
+    var body: some View {
+        Form {
+            Section {
+                TextField("Email", text: $email)
+                    .textContentType(.emailAddress)
+                    .keyboardType(.emailAddress)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+
+                if let mesaj = autentificare.mesaj {
+                    Text(mesaj)
+                        .foregroundStyle(culori.textSecundar)
                 }
-            }
-            .frame(width: 28, height: 28)
-            .accessibilityHidden(true)
 
-            let asezare = marimeText.isAccessibilitySize
-                ? AnyLayout(VStackLayout(alignment: .leading, spacing: SpatiiHabitQuest.compact))
-                : AnyLayout(HStackLayout(spacing: SpatiiHabitQuest.compact))
-
-            asezare {
-                Text(titlu)
-                    .font(TipografieHabitQuest.corp.weight(.medium))
-                    .foregroundStyle(culori.textPrincipal)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-
-                Label("Indisponibil", systemImage: "lock.fill")
-                    .font(TipografieHabitQuest.detaliu)
-                    .foregroundStyle(culori.textSecundar)
-                    .fixedSize(horizontal: false, vertical: true)
+                Button {
+                    Task {
+                        await autentificare.solicitaResetareaParolei(email: email)
+                    }
+                } label: {
+                    if autentificare.proceseaza {
+                        ProgressView()
+                            .frame(maxWidth: .infinity)
+                    } else {
+                        Text("Trimite linkul de resetare")
+                            .frame(maxWidth: .infinity)
+                    }
+                }
+                .disabled(email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                          || autentificare.proceseaza
+                          || !autentificare.esteConfigurat)
+            } footer: {
+                Text("Dacă există un cont pentru această adresă, vei primi un email cu pașii următori.")
             }
         }
-        .frame(maxWidth: .infinity, minHeight: 54)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(titlu), indisponibil momentan")
+        .fundalListaHabitQuest()
+        .navigationTitle("Resetare parolă")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Gata") { inchide() }
+            }
+        }
+    }
+}
+
+struct EcranParolaNoua: View {
+    @Environment(\.culoriHabitQuest) private var culori
+    @State private var parola = ""
+    @State private var confirmaParola = ""
+
+    let autentificare: GestionarAutentificare
+
+    var body: some View {
+        VStack(spacing: SpatiiHabitQuest.normal) {
+            Text("Alege o parolă nouă")
+                .font(TipografieHabitQuest.titlu)
+                .foregroundStyle(culori.textPrincipal)
+                .accessibilityAddTraits(.isHeader)
+
+            SecureField("Parolă nouă", text: $parola)
+                .textContentType(.newPassword)
+                .textFieldStyle(.roundedBorder)
+
+            SecureField("Confirmă parola", text: $confirmaParola)
+                .textContentType(.newPassword)
+                .textFieldStyle(.roundedBorder)
+
+            if let mesaj = autentificare.mesaj {
+                Text(mesaj)
+                    .font(TipografieHabitQuest.detaliu)
+                    .foregroundStyle(culori.textSecundar)
+            }
+
+            Button {
+                Task { await autentificare.salveazaParolaNoua(parola) }
+            } label: {
+                if autentificare.proceseaza {
+                    ProgressView()
+                        .frame(maxWidth: .infinity, minHeight: SpatiiHabitQuest.zonaInteractivaMinima)
+                } else {
+                    Text("Salvează parola")
+                        .frame(maxWidth: .infinity, minHeight: SpatiiHabitQuest.zonaInteractivaMinima)
+                }
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(parola.isEmpty || parola != confirmaParola || autentificare.proceseaza)
+        }
+        .padding(SpatiiHabitQuest.margineEcran)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(culori.fundalPrincipal.ignoresSafeArea())
     }
 }

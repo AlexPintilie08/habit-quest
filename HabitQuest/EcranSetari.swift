@@ -6,6 +6,21 @@ struct EcranSetari: View {
     @Environment(\.culoriHabitQuest) private var culori
     @AppStorage("numeProfilLocal") private var numeProfil: String = ""
     let gestionar: GestionarObiceiuri
+    let autentificare: GestionarAutentificare?
+    let esteDemo: Bool
+    let iesireDemo: () -> Void
+
+    init(
+        gestionar: GestionarObiceiuri,
+        autentificare: GestionarAutentificare? = nil,
+        esteDemo: Bool = false,
+        iesireDemo: @escaping () -> Void = {}
+    ) {
+        self.gestionar = gestionar
+        self.autentificare = autentificare
+        self.esteDemo = esteDemo
+        self.iesireDemo = iesireDemo
+    }
 
     var body: some View {
         NavigationStack {
@@ -17,7 +32,13 @@ struct EcranSetari: View {
                         Label(numeProfil.isEmpty ? "Profil local" : numeProfil, systemImage: "person.crop.circle")
                     }
                     NavigationLink {
-                        EcranContDemo()
+                        if esteDemo {
+                            EcranContDemo(iesireDemo: iesireDemo)
+                        } else if let autentificare {
+                            EcranContAutentificat(autentificare: autentificare)
+                        } else {
+                            EcranContDemo(iesireDemo: iesireDemo)
+                        }
                     } label: {
                         Label("Administrare cont", systemImage: "key")
                     }

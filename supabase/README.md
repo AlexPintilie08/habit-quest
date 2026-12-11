@@ -49,6 +49,12 @@ supabase db query --remote=cywgzgyvfcynwlcgloyt --file supabase/tests/rls_isolat
 
 Testul de izolare folosește două identități Auth sintetice temporare și face `ROLLBACK`; nu creează utilizatori sau mesaje email persistente. El verifică RLS pe obiceiuri, inserările cross-user, legătura completărilor cu proprietarul, accesul anonim și imposibilitatea clientului de a scrie în inventar. Testul nu înlocuiește confirmarea manuală cu două conturi reale.
 
-Autentificarea în aplicație, linkurile email, resetarea parolei și separarea locală Demo/cont rămân etape ulterioare. Până atunci, aplicația folosește în continuare stocarea JSON existentă.
+## Autentificare în aplicație
 
-Linkul Supabase CLI este stare locală în `supabase/.temp/`; nu include fișierele din `.temp` în versionare. Comenzile de listare a migrărilor trebuie să specifice `--remote`; etapa 01.01 nu rulează migrări.
+Aplicația folosește Supabase Auth pentru înregistrare și conectare cu email și parolă, confirmarea adresei, resetarea parolei și restaurarea sesiunii. SDK-ul păstrează sesiunea în Keychain pe platformele Apple. Profilul cloud și preferințele sunt create idempotent de triggerul de la inserarea utilizatorului Auth; datele Habit Engine rămân locale în această etapă.
+
+Callback-ul nativ este `habitquest://auth/callback`, înregistrat în `HabitQuest/Info.plist` și folosit pentru confirmare și recuperarea parolei. URL-ul trebuie să existe și în Auth → URL Configuration → Redirect URLs pentru proiectul Supabase. Nu dezactiva confirmarea emailului pentru a ocoli această configurare. Apple și Google rămân dezactivate până la o etapă separată cu configurarea furnizorilor și entitlements.
+
+Contul Demo rămâne local și poate fi accesat fără conectivitate. Lipsa configurației cloud nu împiedică folosirea aplicației în Demo. Deconectarea șterge sesiunea Supabase din Keychain; nu șterge date locale sau cloud.
+
+Linkul Supabase CLI este stare locală în `supabase/.temp/`; nu include fișierele din `.temp` în versionare. Comenzile pentru migrări remote trebuie să specifice `--remote` chiar și când proiectul este legat local. Migrarea 01.01 configurează clientul iOS; schema cloud din 11 decembrie 2026 este în migrările de mai sus.

@@ -1,17 +1,19 @@
 import SwiftUI
 
-private enum EtapaAplicatie {
-    case bunVenit
-    case autentificareDemo
-    case acasa
-}
-
 struct FluxAplicatie: View {
     @AppStorage(ModAspect.cheie) private var modAspect = ModAspect.sistem
+    @AppStorage("introducereFinalizata") private var introducereFinalizata = false
+    @State private var autentificare = GestionarAutentificare()
+    @State private var esteDemo = false
 
     var body: some View {
-        ContinutAplicatie()
+        ContinutAplicatie(
+            autentificare: autentificare,
+            esteDemo: $esteDemo,
+            introducereFinalizata: $introducereFinalizata
+        )
             .preferredColorScheme(modAspect.schemaCulori)
+            .onOpenURL { autentificare.gestioneazaLinkul($0) }
     }
 }
 
@@ -23,7 +25,10 @@ private struct ContinutAplicatie: View {
     @AppStorage("contrastCrescutActiv") private var contrastCrescutActiv = false
     @AppStorage(TemaCromatica.cheie) private var tema = TemaCromatica.cloud
     @AppStorage(AccentCromatic.cheie) private var accent = AccentCromatic.automat
-    @State private var etapa = EtapaAplicatie.bunVenit
+
+    let autentificare: GestionarAutentificare
+    @Binding var esteDemo: Bool
+    @Binding var introducereFinalizata: Bool
 
     var body: some View {
         let culori = CuloriHabitQuest(
@@ -34,17 +39,25 @@ private struct ContinutAplicatie: View {
         )
 
         Group {
-            switch etapa {
-            case .bunVenit:
+            if !autentificare.esteInitializat {
+                ProgressView("Se verifică sesiunea…")
+                    .tint(culori.actiune)
+            } else if autentificare.necesitaParolaNoua {
+                EcranParolaNoua(autentificare: autentificare)
+            } else if autentificare.sesiune != nil || esteDemo {
+                EcranAcasa(
+                    autentificare: autentificare,
+                    esteDemo: esteDemo,
+                    iesireDemo: { esteDemo = false }
+                )
+            } else if !introducereFinalizata {
                 EcranBunVenit {
-                    etapa = .autentificareDemo
+                    introducereFinalizata = true
                 }
-            case .autentificareDemo:
-                EcranAutentificareDemo {
-                    etapa = .acasa
+            } else {
+                EcranAutentificare(autentificare: autentificare) {
+                    esteDemo = true
                 }
-            case .acasa:
-                EcranAcasa()
             }
         }
         .environment(\.culoriHabitQuest, culori)
@@ -52,4 +65,5 @@ private struct ContinutAplicatie: View {
         .tint(culori.actiune)
         .background(culori.fundalPrincipal.ignoresSafeArea())
     }
+
 }
