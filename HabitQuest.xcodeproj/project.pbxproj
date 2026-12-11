@@ -51,6 +51,7 @@
 		000000000000000000000093 = {isa = PBXBuildFile; fileRef = 000000000000000000000095; };
 		000000000000000000000096 = {isa = PBXBuildFile; productRef = 000000000000000000000097; };
 		000000000000000000000101 = {isa = PBXBuildFile; fileRef = 000000000000000000000099; };
+		000000000000000000000103 = {isa = PBXBuildFile; fileRef = 000000000000000000000104; };
 		000000000000000000000003 = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
@@ -102,6 +103,7 @@
 		000000000000000000000099 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConfiguratieSupabase.swift; sourceTree = "<group>"; };
 		000000000000000000000100 = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Supabase.example.xcconfig; sourceTree = "<group>"; };
 		000000000000000000000102 = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		000000000000000000000104 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SincronizareSupabase.swift; sourceTree = "<group>"; };
 		000000000000000000000005 = {
 			isa = PBXFileReference;
 			explicitFileType = wrapper.application;
@@ -139,6 +141,7 @@
 			children = (
 				000000000000000000000003,
 				000000000000000000000099,
+				000000000000000000000104,
 				000000000000000000000100,
 				000000000000000000000102,
 				000000000000000000000004,
@@ -281,6 +284,7 @@
 				000000000000000000000059,
 				000000000000000000000064,
 				000000000000000000000101,
+				000000000000000000000103,
 				000000000000000000000076,
 				000000000000000000000078,
 				000000000000000000000080,

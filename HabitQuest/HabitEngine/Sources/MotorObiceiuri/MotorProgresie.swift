@@ -323,6 +323,11 @@ public final class MotorProgresie {
         }
     }
 
+    @discardableResult
+    public func reseteaza() -> Bool {
+        salveaza(StareProgresie())
+    }
+
 }
 
 struct EvenimentCompletare: Codable, Equatable {

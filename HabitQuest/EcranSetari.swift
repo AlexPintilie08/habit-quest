@@ -9,21 +9,27 @@ struct EcranSetari: View {
     let autentificare: GestionarAutentificare?
     let esteDemo: Bool
     let iesireDemo: () -> Void
+    let reseteazaDemo: () -> Void
     let defaults: UserDefaults
+    let sincronizare: SincronizareSupabase?
 
     init(
         gestionar: GestionarObiceiuri,
         autentificare: GestionarAutentificare? = nil,
         esteDemo: Bool = false,
         iesireDemo: @escaping () -> Void = {},
-        defaults: UserDefaults = .standard
+        reseteazaDemo: @escaping () -> Void = {},
+        defaults: UserDefaults = .standard,
+        sincronizare: SincronizareSupabase? = nil
     ) {
         _numeProfil = AppStorage(wrappedValue: "", "numeProfilLocal", store: defaults)
         self.gestionar = gestionar
         self.autentificare = autentificare
         self.esteDemo = esteDemo
         self.iesireDemo = iesireDemo
+        self.reseteazaDemo = reseteazaDemo
         self.defaults = defaults
+        self.sincronizare = sincronizare
     }
 
     var body: some View {
@@ -37,7 +43,7 @@ struct EcranSetari: View {
                     }
                     NavigationLink {
                         if esteDemo {
-                            EcranContDemo(iesireDemo: iesireDemo)
+                            EcranContDemo(iesireDemo: iesireDemo, reseteazaDemo: reseteazaDemo)
                         } else if let autentificare {
                             EcranContAutentificat(autentificare: autentificare)
                         } else {
@@ -83,6 +89,13 @@ struct EcranSetari: View {
                 .listRowBackground(culori.suprafataSecundara)
 
                 Section("Date și confidențialitate") {
+                    if !esteDemo, let sincronizare {
+                        NavigationLink {
+                            EcranSincronizareSupabase(sincronizare: sincronizare)
+                        } label: {
+                            Label(sincronizare.stare.titlu, systemImage: sincronizare.stare.simbol)
+                        }
+                    }
                     NavigationLink {
                         EcranDateLocale(gestionar: gestionar)
                     } label: {
@@ -114,6 +127,99 @@ struct EcranSetari: View {
             .fundalListaHabitQuest()
             .navigationTitle("Setări")
         }
+    }
+}
+
+private struct EcranSincronizareSupabase: View {
+    @Environment(\.culoriHabitQuest) private var culori
+    let sincronizare: SincronizareSupabase
+
+    @State private var confirmaImport = false
+    @State private var confirmaRezolvare = false
+    @State private var alegereRezolvare: AlegereRezolvare?
+
+    var body: some View {
+        Form {
+            Section("Stare") {
+                Label(sincronizare.stare.titlu, systemImage: sincronizare.stare.simbol)
+                    .foregroundStyle(culori.textPrincipal)
+
+                if let data = sincronizare.dataUltimeiSincronizari {
+                    LabeledContent("Ultima sincronizare", value: data.formatted(date: .abbreviated, time: .shortened))
+                }
+
+                Button("Sincronizează acum") {
+                    sincronizare.sincronizeazaAcum()
+                }
+            }
+            .listRowBackground(culori.suprafataSecundara)
+
+            if sincronizare.necesitaImportLocal {
+                Section("Date locale existente") {
+                    Text("Contul din cloud este gol. Datele locale nu vor fi atribuite automat acestui cont.")
+                        .font(TipografieHabitQuest.detaliu)
+                        .foregroundStyle(culori.textSecundar)
+                    Button("Importă datele locale în cont") {
+                        confirmaImport = true
+                    }
+                }
+                .listRowBackground(culori.suprafataSecundara)
+            }
+
+            if sincronizare.areConflicte {
+                Section("Rezolvarea conflictului") {
+                    Text("Unele date au fost schimbate pe ambele dispozitive. Alege ce versiune să păstrezi.")
+                        .font(TipografieHabitQuest.detaliu)
+                        .foregroundStyle(culori.textSecundar)
+                    Button("Păstrează datele acestui dispozitiv") {
+                        alegereRezolvare = .dispozitiv
+                        confirmaRezolvare = true
+                    }
+                    Button("Folosește datele din cloud", role: .destructive) {
+                        alegereRezolvare = .cloud
+                        confirmaRezolvare = true
+                    }
+                }
+                .listRowBackground(culori.suprafataSecundara)
+            }
+
+            Section("Date sincronizate") {
+                Text("Obiceiuri, completări, istoricul zilnic și pozițiile clădirilor.")
+                Text("Preferințele, personalizarea personajului, inventarul, recompensele și evenimentele RPG rămân locale în această etapă.")
+                    .foregroundStyle(culori.textSecundar)
+            }
+            .font(TipografieHabitQuest.detaliu)
+            .listRowBackground(culori.suprafataSecundara)
+        }
+        .fundalListaHabitQuest()
+        .navigationTitle("Sincronizare")
+        .navigationBarTitleDisplayMode(.inline)
+        .confirmationDialog("Importă datele locale?", isPresented: $confirmaImport, titleVisibility: .visible) {
+            Button("Creează backup și importă") {
+                Task { await sincronizare.importaDateleLocale() }
+            }
+            Button("Anulează", role: .cancel) {}
+        } message: {
+            Text("Datele vor fi asociate contului autentificat. Un backup local este păstrat înainte de import.")
+        }
+        .confirmationDialog("Alege versiunea de păstrat", isPresented: $confirmaRezolvare, titleVisibility: .visible) {
+            Button("Păstrează acest dispozitiv") {
+                Task { await sincronizare.pastreazaDateleAcestuiDispozitiv() }
+            }
+            Button("Înlocuiește cu datele din cloud", role: .destructive) {
+                Task { await sincronizare.pastreazaDateleDinCloud() }
+            }
+            Button("Anulează", role: .cancel) {}
+        } message: {
+            Text(alegereRezolvare == .cloud
+                 ? "Datele locale pentru elementele aflate în conflict vor fi înlocuite."
+                 : "Datele locale vor înlocui în cloud numai elementele aflate în conflict.")
+        }
+    }
+
+    private enum AlegereRezolvare: Equatable {
+        case dispozitiv
+        case cloud
     }
 }
 

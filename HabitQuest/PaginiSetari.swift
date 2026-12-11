@@ -65,9 +65,12 @@ struct EcranProfilLocal: View {
 
 struct EcranContDemo: View {
     let iesireDemo: () -> Void
+    let reseteazaDemo: () -> Void
+    @State private var confirmaResetare = false
 
-    init(iesireDemo: @escaping () -> Void = {}) {
+    init(iesireDemo: @escaping () -> Void = {}, reseteazaDemo: @escaping () -> Void = {}) {
         self.iesireDemo = iesireDemo
+        self.reseteazaDemo = reseteazaDemo
     }
 
     var body: some View {
@@ -75,8 +78,11 @@ struct EcranContDemo: View {
             Section {
                 LabeledContent("Mod", value: "Demo local")
                 Button("Ieși din Demo", role: .destructive, action: iesireDemo)
+                Button("Resetează datele demo", role: .destructive) {
+                    confirmaResetare = true
+                }
             } footer: {
-                Text("Datele Demo rămân salvate local pe acest dispozitiv.")
+                Text("Demo-ul funcționează local. Resetarea reface obiceiurile, istoricul, progresul și personajul fără să schimbe preferințele aplicației.")
             }
 
             Section {
@@ -89,6 +95,12 @@ struct EcranContDemo: View {
             } header: {
                 Text("Indisponibil în demo")
             }
+        }
+        .confirmationDialog("Resetezi profilul Demo?", isPresented: $confirmaResetare, titleVisibility: .visible) {
+            Button("Resetează demo-ul", role: .destructive, action: reseteazaDemo)
+            Button("Anulează", role: .cancel) {}
+        } message: {
+            Text("Datele Demo actuale de pe acest dispozitiv vor fi înlocuite cu profilul demonstrativ inițial.")
         }
     }
 }

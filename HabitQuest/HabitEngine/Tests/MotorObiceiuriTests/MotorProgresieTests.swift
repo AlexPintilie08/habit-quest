@@ -41,6 +41,29 @@ final class MotorProgresieTests: XCTestCase {
         XCTAssertEqual(progresieCont.raport.completariIstorice, 0)
     }
 
+    func testResetareaProgresieiStergeDoarStareaProgresieiProfiluluiCurent() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let data = calendar.date(from: DateComponents(year: 2026, month: 12, day: 11))!
+        let numeSuite = "MotorProgresieTests-Reset-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: numeSuite))
+        defer { defaults.removePersistentDomain(forName: numeSuite) }
+
+        let obicei = Obicei(nume: "Citit", obiectiv: 10, unitate: .minute, frecventa: .zilnica, dataCrearii: data)
+        let completare = CompletareObicei(obiceiID: obicei.id, zi: ZiCalendaristica(data: data, calendar: calendar))
+        let progresie = MotorProgresie(defaults: defaults, calendar: calendar, dataCurenta: { data })
+        progresie.reconciliaza(cu: StareObiceiuri(obiceiuri: [obicei], completari: [completare]), la: data)
+        XCTAssertEqual(progresie.raport.completariIstorice, 1)
+
+        XCTAssertTrue(progresie.reseteaza())
+        XCTAssertEqual(progresie.raport.experientaTotala, 0)
+        XCTAssertEqual(progresie.raport.completariIstorice, 0)
+
+        let reincarcata = MotorProgresie(defaults: defaults, calendar: calendar, dataCurenta: { data })
+        XCTAssertEqual(reincarcata.raport.experientaTotala, 0)
+        XCTAssertEqual(reincarcata.raport.completariIstorice, 0)
+    }
+
     func testRevendicareaMisiuniiAcordaImediatRecompensaDeNivel() throws {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(secondsFromGMT: 0)!

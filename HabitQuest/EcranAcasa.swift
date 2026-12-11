@@ -21,6 +21,9 @@ struct EcranAcasa: View {
     @State private var gestionarObiceiuri: GestionarObiceiuri
     @State private var motorProgresie: MotorProgresie
     @State private var personaj: Personaj
+    @State private var sincronizare: SincronizareSupabase?
+    @State private var eroareResetareDemo: String?
+    @Environment(\.scenePhase) private var scena
 
     init(
         autentificare: GestionarAutentificare? = nil,
@@ -32,13 +35,13 @@ struct EcranAcasa: View {
         self.esteDemo = esteDemo
         self.iesireDemo = iesireDemo
         self.profilLocal = profilLocal
-        _gestionarObiceiuri = State(
-            initialValue: GestionarObiceiuri(
-                depozit: StocareObiceiuriJSON(fisier: profilLocal.fisierObiceiuri)
-            )
+        let gestionar = GestionarObiceiuri(
+            depozit: StocareObiceiuriJSON(fisier: profilLocal.fisierObiceiuri)
         )
+        _gestionarObiceiuri = State(initialValue: gestionar)
         _motorProgresie = State(initialValue: MotorProgresie(defaults: profilLocal.defaults))
         _personaj = State(initialValue: StocarePersonaj.incarca(din: profilLocal.defaults))
+        _sincronizare = State(initialValue: SincronizareSupabase(profil: profilLocal, gestionar: gestionar))
     }
 
     var body: some View {
@@ -105,7 +108,9 @@ struct EcranAcasa: View {
                 autentificare: autentificare,
                 esteDemo: esteDemo,
                 iesireDemo: iesireDemo,
-                defaults: profilLocal.defaults
+                reseteazaDemo: reseteazaProfilDemo,
+                defaults: profilLocal.defaults,
+                sincronizare: sincronizare
             )
                 .tabItem {
                     Label(
@@ -126,6 +131,38 @@ struct EcranAcasa: View {
         }
         .onChange(of: gestionarObiceiuri.stare) { _, stare in
             motorProgresie.reconciliaza(cu: stare)
+            sincronizare?.observaSchimbareaLocala(stare)
+        }
+        .onAppear {
+            sincronizare?.porneste()
+        }
+        .onDisappear {
+            sincronizare?.opreste()
+        }
+        .onChange(of: scena) { _, scenaNoua in
+            if scenaNoua == .active {
+                sincronizare?.sincronizeazaAcum()
+            }
+        }
+        .alertaOperatie("Demo-ul nu a putut fi resetat", mesaj: $eroareResetareDemo)
+    }
+
+    private func reseteazaProfilDemo() {
+        guard esteDemo, gestionarObiceiuri.poateModificaDatele else { return }
+        let stareAnterioara = gestionarObiceiuri.stare
+        do {
+            try gestionarObiceiuri.importaCopia(InitializatorProfilDemo.stareInitiala())
+            guard motorProgresie.reseteaza() else {
+                try? gestionarObiceiuri.importaCopia(stareAnterioara)
+                eroareResetareDemo = motorProgresie.mesajEroare ?? "Progresul demo nu a putut fi resetat."
+                return
+            }
+            motorProgresie.reconciliaza(cu: gestionarObiceiuri.stare)
+            personaj = Personaj()
+            StocarePersonaj.salveaza(personaj, in: profilLocal.defaults)
+            profilLocal.defaults.set(true, forKey: InitializatorProfilDemo.cheiePreferinta)
+        } catch {
+            eroareResetareDemo = gestionarObiceiuri.mesajEroare ?? "Datele demo nu au putut fi resetate."
         }
     }
 }
