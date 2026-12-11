@@ -6,6 +6,8 @@ struct RandObiceiAzi: View {
     let gestionar: GestionarObiceiuri
     let esteCompletat: Bool
     let actiuneCompletare: () -> Void
+    let rezultatZi: RezultatObiceiZi
+    let actiuneRezultat: (RezultatObiceiZi) -> Void
 
     @Environment(\.culoriHabitQuest) private var culori
     @Environment(\.accessibilityReduceMotion) private var reduceMiscarea
@@ -57,7 +59,31 @@ struct RandObiceiAzi: View {
             }
             .buttonStyle(.plain)
 
-            Button(action: actiuneCompletare) {
+            if obicei.tip == .negativ {
+                Menu {
+                    Button("Am evitat obiceiul", systemImage: "checkmark.circle") {
+                        actiuneRezultat(.evitat)
+                    }
+                    Button("Am avut o abatere", systemImage: "arrow.uturn.backward.circle") {
+                        actiuneRezultat(.abatere)
+                    }
+                    if rezultatZi != .inAsteptare {
+                        Button("Șterge înregistrarea", systemImage: "xmark.circle") {
+                            actiuneRezultat(.inAsteptare)
+                        }
+                    }
+                } label: {
+                    Label(titluRezultat, systemImage: simbolRezultat)
+                        .font(TipografieHabitQuest.detaliu.weight(.semibold))
+                        .foregroundStyle(culoareRezultat)
+                        .frame(minWidth: SpatiiHabitQuest.zonaInteractivaMinima, minHeight: SpatiiHabitQuest.zonaInteractivaMinima)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Înregistrează rezultatul pentru \(obicei.nume)")
+                .accessibilityValue(titluRezultat)
+                .accessibilityIdentifier("rezultat-\(obicei.id.uuidString)")
+            } else {
+                Button(action: actiuneCompletare) {
                 Image(systemName: esteCompletat ? "checkmark.circle.fill" : "circle")
                     .font(TipografieHabitQuest.subtitlu)
                     .foregroundStyle(esteCompletat ? culori.progres : culori.textSecundar)
@@ -75,9 +101,34 @@ struct RandObiceiAzi: View {
             )
             .accessibilityValue(esteCompletat ? "Realizat astăzi" : "Nerealizat")
             .accessibilityIdentifier("completare-\(obicei.id.uuidString)")
+            }
         }
         .padding(.vertical, SpatiiHabitQuest.mic)
         .listRowBackground(culori.suprafataSecundara)
+    }
+
+    private var titluRezultat: String {
+        switch rezultatZi {
+        case .evitat: "Evitata"
+        case .abatere: "Abatere"
+        default: "Noteaza"
+        }
+    }
+
+    private var simbolRezultat: String {
+        switch rezultatZi {
+        case .evitat: "checkmark.circle.fill"
+        case .abatere: "arrow.uturn.backward.circle.fill"
+        default: "ellipsis.circle"
+        }
+    }
+
+    private var culoareRezultat: Color {
+        switch rezultatZi {
+        case .evitat: culori.progres
+        case .abatere: culori.avertisment
+        default: culori.textSecundar
+        }
     }
 }
 

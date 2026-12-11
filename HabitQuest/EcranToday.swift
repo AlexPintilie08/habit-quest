@@ -18,19 +18,25 @@ struct EcranToday: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
             let obiceiuriActive = gestionar.obiceiuriActive
+            let obiceiuriPozitive = obiceiuriActive.filter { $0.tip == .pozitiv }
+            let obiceiuriNegative = obiceiuriActive.filter { $0.tip == .negativ }
             let ziAstazi = ZiCalendaristica(data: context.date, calendar: .autoupdatingCurrent)
             let iduriCompletateAstazi = Set(
                 gestionar.stare.completari.lazy
                     .filter { $0.zi == ziAstazi }
                     .map(\.obiceiID)
             )
-            let obiceiuriCompletate = obiceiuriActive.filter {
+            let obiceiuriCompletate = obiceiuriPozitive.filter {
                 iduriCompletateAstazi.contains($0.id)
             }
             let iduriObiceiuriCompletate = Set(obiceiuriCompletate.map(\.id))
-            let obiceiuriDeFacut = obiceiuriActive.filter {
+            let obiceiuriDeFacut = obiceiuriPozitive.filter {
                 !iduriObiceiuriCompletate.contains($0.id)
             }
+            let rezultateNegative = Dictionary(uniqueKeysWithValues: obiceiuriNegative.map {
+                ($0.id, gestionar.rezultatAstazi(pentru: $0.id))
+            })
+            let progresRealizat = obiceiuriCompletate.count + rezultateNegative.values.filter { $0 == .evitat }.count
 
             VStack(alignment: .leading, spacing: 0) {
                 Text(dataAfisata(context.date))
@@ -66,7 +72,7 @@ struct EcranToday: View {
                 }
 
                 CardProgresZilnic(
-                    obiceiuriCompletate: obiceiuriCompletate.count,
+                    obiceiuriCompletate: progresRealizat,
                     totalObiceiuri: obiceiuriActive.count,
                     dateDisponibile: gestionar.poateModificaDatele
                 )
@@ -85,26 +91,28 @@ struct EcranToday: View {
                         }
                     } else {
                         List {
-                            Section("De făcut (\(obiceiuriDeFacut.count))") {
-                                if obiceiuriDeFacut.isEmpty {
-                                    Text("Toate obiceiurile de azi sunt completate.")
-                                        .font(TipografieHabitQuest.secundar)
-                                        .foregroundStyle(culori.textSecundar)
-                                } else {
+                            if !obiceiuriPozitive.isEmpty {
+                                Section("De făcut (\(obiceiuriDeFacut.count))") {
                                     ForEach(obiceiuriDeFacut) { obicei in
                                         randObicei(obicei, esteCompletat: false)
                                     }
                                 }
-                            }
 
-                            Section("Completate (\(obiceiuriCompletate.count))") {
-                                if obiceiuriCompletate.isEmpty {
-                                    Text("Niciun obicei completat încă.")
-                                        .font(TipografieHabitQuest.secundar)
-                                        .foregroundStyle(culori.textSecundar)
-                                } else {
+                                Section("Completate (\(obiceiuriCompletate.count))") {
                                     ForEach(obiceiuriCompletate) { obicei in
                                         randObicei(obicei, esteCompletat: true)
+                                    }
+                                }
+                            }
+
+                            if !obiceiuriNegative.isEmpty {
+                                Section("De evitat (\(obiceiuriNegative.count))") {
+                                    ForEach(obiceiuriNegative) { obicei in
+                                        randObicei(
+                                            obicei,
+                                            esteCompletat: false,
+                                            rezultatZi: rezultateNegative[obicei.id] ?? .inAsteptare
+                                        )
                                     }
                                 }
                             }
@@ -118,6 +126,7 @@ struct EcranToday: View {
             }
             .background(culori.fundalPrincipal)
             .onChange(of: ziAstazi) { _, _ in
+                gestionar.finalizeazaZileAnterioare(panaLa: context.date)
                 progresie.reconciliaza(cu: gestionar.stare, la: context.date)
             }
         }
@@ -179,13 +188,27 @@ struct EcranToday: View {
         .onAppear(perform: initializeazaProfilulDemo)
     }
 
-    private func randObicei(_ obicei: Obicei, esteCompletat: Bool) -> some View {
+    private func randObicei(
+        _ obicei: Obicei,
+        esteCompletat: Bool,
+        rezultatZi: RezultatObiceiZi = .inAsteptare
+    ) -> some View {
         return RandObiceiAzi(
             obicei: obicei,
             gestionar: gestionar,
             esteCompletat: esteCompletat,
-            actiuneCompletare: { gestioneazaCompletarea(obicei, esteCompletat: esteCompletat) }
+            actiuneCompletare: { gestioneazaCompletarea(obicei, esteCompletat: esteCompletat) },
+            rezultatZi: rezultatZi,
+            actiuneRezultat: { gestioneazaRezultatul($0, pentru: obicei) }
         )
+    }
+
+    private func gestioneazaRezultatul(_ rezultat: RezultatObiceiZi, pentru obicei: Obicei) {
+        guard gestionar.marcheazaRezultat(rezultat, pentru: obicei.id) else {
+            eroareAfisata = gestionar.mesajEroare ?? "Rezultatul zilei nu a putut fi salvat."
+            return
+        }
+        FeedbackHabitQuest.reda(rezultat == .abatere ? .selectie : .succes, activ: vibratiiActive)
     }
 
     private func gestioneazaCompletarea(_ obicei: Obicei, esteCompletat: Bool) {
@@ -347,10 +370,11 @@ extension View {
 
 func descriereObiectiv(_ obicei: Obicei) -> String {
     let obiectiv = "\(obicei.obiectiv) \(obicei.unitate.denumire(pentru: obicei.obiectiv))"
+    let masura = obicei.tip == .pozitiv ? obiectiv : "Limită de \(obiectiv)"
     switch obicei.frecventa {
     case .zilnica:
-        return "\(obiectiv) pe zi"
+        return "\(masura) pe zi"
     case let .saptamanala(sesiuniTinta):
-        return "\(obiectiv) · \(sesiuniTinta) sesiuni pe săptămână"
+        return "\(masura) · \(sesiuniTinta) sesiuni pe săptămână"
     }
 }

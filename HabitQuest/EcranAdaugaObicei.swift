@@ -26,6 +26,7 @@ struct EcranAdaugaObicei: View {
     @State private var unitate = UnitateObiectiv.minute
     @State private var dificultate = DificultateObicei.usor
     @State private var categorie: CategorieObicei?
+    @State private var tipObicei = TipObicei.pozitiv
     @State private var tipFrecventa = TipFrecventaSelectata.zilnica
     @State private var sesiuniPeSaptamana = 3
     @State private var eroareAfisata: String?
@@ -38,6 +39,7 @@ struct EcranAdaugaObicei: View {
         _unitate = State(initialValue: obicei?.unitate ?? .minute)
         _dificultate = State(initialValue: obicei?.dificultate ?? .usor)
         _categorie = State(initialValue: obicei?.categorie)
+        _tipObicei = State(initialValue: obicei?.tip ?? .pozitiv)
 
         if case let .saptamanala(sesiuniTinta)? = obicei?.frecventa {
             _tipFrecventa = State(initialValue: .saptamanala)
@@ -99,6 +101,15 @@ struct EcranAdaugaObicei: View {
             }
             .listRowBackground(culori.suprafataSecundara)
 
+            Section("Tipul obiceiului") {
+                Picker("Tip", selection: $tipObicei) {
+                    Text("Obicei pozitiv").tag(TipObicei.pozitiv)
+                    Text("Obicei de evitat").tag(TipObicei.negativ)
+                }
+                .pickerStyle(.menu)
+            }
+            .listRowBackground(culori.suprafataSecundara)
+
             Section {
                 TextField("Valoarea obiectivului", text: $obiectivText)
                     .keyboardType(.numberPad)
@@ -112,10 +123,13 @@ struct EcranAdaugaObicei: View {
                 }
                 .pickerStyle(.menu)
             } header: {
-                Text("Obiectiv per completare")
+                Text(tipObicei == .pozitiv ? "Obiectiv per completare" : "Limită urmărită")
             } footer: {
                 if eroareValidare == .obiectivInvalid {
                     mesajValidare("Introdu o valoare validă pentru unitatea selectată.")
+                } else if tipObicei == .negativ {
+                    Text("Notezi manual dacă ai evitat obiceiul sau a apărut o abatere.")
+                        .foregroundStyle(culori.textSecundar)
                 } else {
                     Text("O completare înregistrează atingerea obiectivului o dată.")
                         .foregroundStyle(culori.textSecundar)
@@ -191,7 +205,8 @@ struct EcranAdaugaObicei: View {
                 obiectiv: Int(obiectivText),
                 unitate: unitate,
                 frecventa: frecventa,
-                categorie: categorie
+                categorie: categorie,
+                tip: tipObicei
             )
             trateazaRezultatul(rezultat)
         } else {
@@ -201,7 +216,8 @@ struct EcranAdaugaObicei: View {
                 unitate: unitate,
                 frecventa: frecventa,
                 dificultate: dificultate,
-                categorie: categorie
+                categorie: categorie,
+                tip: tipObicei
             )
             trateazaRezultatul(rezultat)
         }

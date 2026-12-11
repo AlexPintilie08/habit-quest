@@ -28,11 +28,7 @@ struct EcranAcasa: View {
             .tag(FilaAcasa.today)
 
             NavigationStack {
-                EcranSatProgresie(
-                    progresie: motorProgresie,
-                    gestionar: gestionarObiceiuri,
-                    personaj: personaj
-                )
+                EcranSatProgresie(gestionar: gestionarObiceiuri)
                     .navigationTitle("Sat")
             }
                 .tabItem {
@@ -45,9 +41,9 @@ struct EcranAcasa: View {
 
             NavigationStack {
                 EcranJourneyProgresie(
-                    progresie: motorProgresie,
-                    stareObiceiuri: gestionarObiceiuri.stare,
-                    personaj: personaj
+                    gestionar: gestionarObiceiuri,
+                    personaj: personaj,
+                    deschideAzi: { filaSelectata = .today }
                 )
                     .navigationTitle("Journey")
             }
