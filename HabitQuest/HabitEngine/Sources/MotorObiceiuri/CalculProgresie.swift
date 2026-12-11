@@ -13,6 +13,17 @@ extension MotorProgresie {
         let resurse = calculeazaResurse(din: starePersistenta, completariActive: completariActive.count)
         let activitate7 = calculeazaActivitate(completariActive, zile: 7, panaLa: data)
         let activitate30 = calculeazaActivitate(completariActive, zile: 30, panaLa: data)
+        let istoricZilnic = Dictionary(grouping: starePersistenta.evenimenteCompletare, by: \.zi.id)
+            .values
+            .compactMap { evenimente -> ZiProgresie? in
+                guard let zi = evenimente.first?.zi.data(in: calendar) else { return nil }
+                return ZiProgresie(
+                    zi: calendar.startOfDay(for: zi),
+                    completariActive: evenimente.filter(\.esteActiv).count,
+                    evenimenteIstorice: evenimente.count
+                )
+            }
+            .sorted { $0.zi < $1.zi }
 
         raport = RaportProgresie(
             experientaTotala: xp,
@@ -32,6 +43,7 @@ extension MotorProgresie {
             activitateUltimele30Zile: activitate30,
             rataCompletare7Zile: rataCompletare(in: activitate7),
             rataCompletare30Zile: rataCompletare(in: activitate30),
+            istoricZilnic: istoricZilnic,
             seriiObiceiuri: calculeazaSeriiObiceiuri(panaLa: data),
             statisticiCategorii: CategorieObicei.allCases.map { categorie in
                 let evenimente = completariActive.filter { $0.categorie == categorie }

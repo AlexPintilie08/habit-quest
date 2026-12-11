@@ -3,33 +3,74 @@ import SwiftUI
 
 struct EcranJourneyProgresie: View {
     let progresie: MotorProgresie
+    let stareObiceiuri: StareObiceiuri
+    let personaj: Personaj
 
     @Environment(\.culoriHabitQuest) private var culori
     @Environment(\.accessibilityReduceMotion) private var reduceMiscarea
     @AppStorage("animatiiActive") private var animatiiActive = true
     @AppStorage("vibratiiActive") private var vibratiiActive = true
+    @State private var dataSelectata = Calendar.autoupdatingCurrent.startOfDay(for: Date())
+    @State private var resetareCamera = 0
     @State private var eroareRecompensa = false
     @State private var nivelNouAtins: Int?
+
+    private let calendar = Calendar.autoupdatingCurrent
+
+    private var azi: Date { calendar.startOfDay(for: Date()) }
+
+    private var interval: ClosedRange<Date> {
+        ConstructorLume3D.intervalIstoric(
+            stare: stareObiceiuri,
+            progresie: progresie.raport,
+            azi: azi,
+            calendar: calendar
+        )
+    }
+
+    private var noduri: [NodJourneyLume3D] {
+        ConstructorLume3D.noduri(
+            progresie: progresie.raport,
+            stare: stareObiceiuri,
+            in: interval,
+            azi: azi,
+            calendar: calendar
+        )
+    }
+
+    private var configuratie: ConfiguratieScenaLume3D {
+        ConfiguratieScenaLume3D(
+            mod: .journey,
+            cladiri: [],
+            noduri: noduri,
+            dataSelectata: calendar.startOfDay(for: dataSelectata),
+            personaj: personaj,
+            paleta: PaletaScenaLume3D(culori: culori)
+        )
+    }
+
+    private var nodSelectat: NodJourneyLume3D? {
+        noduri.first { calendar.isDate($0.data, inSameDayAs: dataSelectata) }
+    }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: SpatiiHabitQuest.sectiune) {
-                VStack(alignment: .leading, spacing: SpatiiHabitQuest.mic) {
-                    Text("Călătoria aventurierului")
-                        .font(TipografieHabitQuest.subtitlu)
-                        .foregroundStyle(culori.textPrincipal)
-                    Text("Regiunile se deschid pe măsură ce acumulezi experiență.")
-                        .font(TipografieHabitQuest.secundar)
-                        .foregroundStyle(culori.textSecundar)
-                }
+                antet
+                selectorZi
 
-                HartaJourneyProgresie(regiuni: progresie.regiuni) { id in
-                    let nivelAnterior = progresie.raport.nivel
-                    if progresie.exploreazaRegiunea(id) {
-                        FeedbackHabitQuest.reda(.succes, activ: vibratiiActive)
-                        actualizeazaNivel(deLa: nivelAnterior)
-                    }
-                }
+                ScenaLumeRealityKit(
+                    configuratie: configuratie,
+                    resetareCamera: resetareCamera,
+                    selecteazaZi: selecteazaZi
+                )
+                .frame(height: 560)
+                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .accessibilityLabel("Traseu tridimensional pe zile. Atinge un nod pentru a-l selecta.")
+
+                informatiiZi
+
+                sectiuneRegiuni
 
                 ListaMisiuniProgresie(misiuni: progresie.misiuni) { id in
                     let nivelAnterior = progresie.raport.nivel
@@ -43,10 +84,11 @@ struct EcranJourneyProgresie: View {
             }
             .padding(.horizontal, SpatiiHabitQuest.margineEcran)
             .padding(.vertical, SpatiiHabitQuest.sectiune)
-            .frame(maxWidth: 560)
+            .frame(maxWidth: 620)
             .frame(maxWidth: .infinity)
         }
         .background(culori.fundalPrincipal.ignoresSafeArea())
+        .toolbar(.hidden, for: .navigationBar)
         .overlay(alignment: .top) {
             if let nivelNouAtins {
                 BannerNivelNou(nivel: nivelNouAtins) {
@@ -54,11 +96,7 @@ struct EcranJourneyProgresie: View {
                 }
                 .padding(.horizontal, SpatiiHabitQuest.margineEcran)
                 .padding(.top, SpatiiHabitQuest.mic)
-                .transition(
-                    reduceMiscarea
-                        ? .identity
-                        : .move(edge: .top).combined(with: .opacity)
-                )
+                .transition(reduceMiscarea ? .identity : .move(edge: .top).combined(with: .opacity))
             }
         }
         .animation(animatiiActive && !reduceMiscarea ? .easeInOut(duration: 0.2) : nil, value: progresie.regiuni)
@@ -67,6 +105,162 @@ struct EcranJourneyProgresie: View {
         } message: {
             Text(progresie.mesajEroare ?? "Verifică dacă obiectivul este complet și încearcă din nou.")
         }
+        .onAppear {
+            dataSelectata = calendar.startOfDay(for: min(azi, interval.upperBound))
+        }
+    }
+
+    private var antet: some View {
+        VStack(alignment: .leading, spacing: SpatiiHabitQuest.mic) {
+            Text("Journey")
+                .font(TipografieHabitQuest.titlu)
+                .foregroundStyle(culori.textPrincipal)
+                .accessibilityAddTraits(.isHeader)
+            Text("Un nod pentru fiecare zi a progresului tău.")
+                .font(TipografieHabitQuest.secundar)
+                .foregroundStyle(culori.textSecundar)
+        }
+    }
+
+    private var selectorZi: some View {
+        HStack(spacing: SpatiiHabitQuest.compact) {
+            Button {
+                modificaZi(cu: -1)
+            } label: {
+                Image(systemName: "chevron.left")
+                    .frame(width: SpatiiHabitQuest.zonaInteractivaMinima, height: SpatiiHabitQuest.zonaInteractivaMinima)
+            }
+            .buttonStyle(.bordered)
+            .accessibilityLabel("Ziua anterioară")
+            .disabled(calendar.startOfDay(for: dataSelectata) <= interval.lowerBound)
+
+            DatePicker(
+                "Ziua traseului",
+                selection: $dataSelectata,
+                in: interval,
+                displayedComponents: .date
+            )
+            .datePickerStyle(.compact)
+            .labelsHidden()
+            .accessibilityLabel("Selectează ziua traseului")
+
+            Button {
+                modificaZi(cu: 1)
+            } label: {
+                Image(systemName: "chevron.right")
+                    .frame(width: SpatiiHabitQuest.zonaInteractivaMinima, height: SpatiiHabitQuest.zonaInteractivaMinima)
+            }
+            .buttonStyle(.bordered)
+            .accessibilityLabel("Ziua următoare")
+            .disabled(calendar.startOfDay(for: dataSelectata) >= interval.upperBound)
+
+            if !calendar.isDate(dataSelectata, inSameDayAs: azi) {
+                Button("Azi") {
+                    dataSelectata = azi
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(culori.actiune)
+            }
+
+            Spacer(minLength: 0)
+            Button {
+                resetareCamera += 1
+            } label: {
+                Image(systemName: "scope")
+                    .frame(width: SpatiiHabitQuest.zonaInteractivaMinima, height: SpatiiHabitQuest.zonaInteractivaMinima)
+            }
+            .buttonStyle(.bordered)
+            .accessibilityLabel("Reîncadrează traseul")
+        }
+    }
+
+    private var informatiiZi: some View {
+        VStack(alignment: .leading, spacing: SpatiiHabitQuest.mic) {
+            Text(dataSelectata.formatted(Date.FormatStyle(locale: Locale(identifier: "ro_RO")).weekday(.wide).day().month(.wide)))
+                .font(TipografieHabitQuest.accent)
+                .foregroundStyle(culori.textPrincipal)
+            if let nodSelectat {
+                HStack(spacing: SpatiiHabitQuest.compact) {
+                    Circle()
+                        .fill(culoareStare(nodSelectat))
+                        .frame(width: 9, height: 9)
+                    Text(titluStare(nodSelectat))
+                        .font(TipografieHabitQuest.secundar.weight(.medium))
+                        .foregroundStyle(culori.textPrincipal)
+                    Spacer()
+                    if nodSelectat.esteViitor {
+                        Text("Se recalculează după schimbarea obiceiurilor")
+                            .font(TipografieHabitQuest.detaliu)
+                            .foregroundStyle(culori.textSecundar)
+                    } else {
+                        Text("\(nodSelectat.completari) evenimente păstrate")
+                            .font(TipografieHabitQuest.detaliu.monospacedDigit())
+                            .foregroundStyle(culori.textSecundar)
+                    }
+                }
+            }
+            HStack(spacing: SpatiiHabitQuest.compact) {
+                Label("Rotire și zoom", systemImage: "hand.draw")
+                Text("•")
+                Label("Derivă laterală = țintă ratată", systemImage: "arrow.turn.up.right")
+            }
+            .font(TipografieHabitQuest.detaliu)
+            .foregroundStyle(culori.textSecundar)
+        }
+        .padding(SpatiiHabitQuest.normal)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(culori.suprafataSecundara, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    private var sectiuneRegiuni: some View {
+        VStack(alignment: .leading, spacing: SpatiiHabitQuest.compact) {
+            Text("Regiuni")
+                .font(TipografieHabitQuest.accent)
+                .foregroundStyle(culori.textPrincipal)
+                .accessibilityAddTraits(.isHeader)
+            ForEach(progresie.regiuni) { regiune in
+                Button {
+                    let nivelAnterior = progresie.raport.nivel
+                    if progresie.exploreazaRegiunea(regiune.id) {
+                        FeedbackHabitQuest.reda(.succes, activ: vibratiiActive)
+                        actualizeazaNivel(deLa: nivelAnterior)
+                    }
+                } label: {
+                    HStack(spacing: SpatiiHabitQuest.normal) {
+                        Image(systemName: simbol(regiune))
+                            .foregroundStyle(regiune.esteDeblocata ? culori.actiune : culori.textSecundar)
+                            .frame(width: 28)
+                        VStack(alignment: .leading, spacing: SpatiiHabitQuest.mic) {
+                            Text(regiune.titlu)
+                                .font(TipografieHabitQuest.secundar.weight(.medium))
+                                .foregroundStyle(culori.textPrincipal)
+                            Text(regiune.descriere)
+                                .font(TipografieHabitQuest.detaliu)
+                                .foregroundStyle(culori.textSecundar)
+                        }
+                        Spacer()
+                        Text(stare(regiune))
+                            .font(TipografieHabitQuest.detaliu)
+                            .foregroundStyle(regiune.esteExplorata ? culori.progres : culori.textSecundar)
+                    }
+                    .padding(SpatiiHabitQuest.normal)
+                    .background(culori.suprafataSecundara, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .disabled(!regiune.esteDeblocata || regiune.esteExplorata)
+                .accessibilityValue(stare(regiune))
+            }
+        }
+    }
+
+    private func modificaZi(cu deplasare: Int) {
+        guard let urmatoarea = calendar.date(byAdding: .day, value: deplasare, to: dataSelectata) else { return }
+        dataSelectata = min(interval.upperBound, max(interval.lowerBound, calendar.startOfDay(for: urmatoarea)))
+    }
+
+    private func selecteazaZi(_ data: Date) {
+        dataSelectata = min(interval.upperBound, max(interval.lowerBound, calendar.startOfDay(for: data)))
     }
 
     private func actualizeazaNivel(deLa nivelAnterior: Int) {
@@ -77,136 +271,30 @@ struct EcranJourneyProgresie: View {
     private func animeaza(_ actiune: () -> Void) {
         withAnimation(animatiiActive && !reduceMiscarea ? .easeInOut(duration: 0.2) : nil, actiune)
     }
-}
 
-private struct HartaJourneyProgresie: View {
-    let regiuni: [RegiuneProgresie]
-    let exploreaza: (String) -> Void
-
-    @Environment(\.culoriHabitQuest) private var culori
-
-    var body: some View {
-        GeometryReader { geometrie in
-            ZStack {
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .fill(culori.suprafataSecundara)
-
-                Image(systemName: "mountain.2.fill")
-                    .font(.system(size: 88))
-                    .foregroundStyle(culori.suprafataAlternativa)
-                    .position(x: geometrie.size.width * 0.76, y: geometrie.size.height * 0.18)
-                    .accessibilityHidden(true)
-
-                Image(systemName: "water.waves")
-                    .font(.system(size: 76, weight: .light))
-                    .foregroundStyle(culori.actiune.opacity(0.18))
-                    .position(x: geometrie.size.width * 0.22, y: geometrie.size.height * 0.70)
-                    .accessibilityHidden(true)
-
-                traseu(in: geometrie.size)
-                    .stroke(culori.accentChihlimbar.opacity(0.72), style: StrokeStyle(lineWidth: 4, lineCap: .round, dash: [7, 7]))
-                    .padding(.horizontal, 24)
-
-                ForEach(regiuni) { regiune in
-                    let index = regiuni.firstIndex(where: { $0.id == regiune.id }) ?? 0
-                    let ultimaExplorata = regiuni.lastIndex(where: \.esteExplorata)
-                    let regiuneCurenta = regiune.esteDeblocata && !regiune.esteExplorata
-                        && (ultimaExplorata.map { index == $0 + 1 } ?? (index == 0))
-                    butonRegiune(regiune, esteCurenta: regiuneCurenta)
-                        .position(pozitie(index, in: geometrie.size))
-                }
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-        }
-        .frame(height: 430)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Hartă cu regiuni deblocate prin experiență")
+    private func titluStare(_ nod: NodJourneyLume3D) -> String {
+        if nod.esteViitor { return "Viitor recalculabil" }
+        if nod.estePrezent { return "Prezent interactiv" }
+        if nod.areAbatere { return "Traseu cu abatere după țintă ratată" }
+        if nod.completari > 0 { return "Progres istoric păstrat" }
+        return "Zi din traseul istoric"
     }
 
-    private func traseu(in marime: CGSize) -> Path {
-        let puncte = regiuni.indices.map { pozitie($0, in: marime) }
-        return Path { path in
-            guard let primul = puncte.first else { return }
-            path.move(to: primul)
-            for index in puncte.indices.dropFirst() {
-                path.addLine(to: puncte[index])
-            }
-        }
-    }
-
-    private func pozitie(_ index: Int, in marime: CGSize) -> CGPoint {
-        let coordonate: [(CGFloat, CGFloat)] = [
-            (0.20, 0.82), (0.75, 0.66), (0.32, 0.50),
-            (0.76, 0.35), (0.28, 0.20), (0.68, 0.08)
-        ]
-        let coordonateSigura = coordonate[min(index, coordonate.count - 1)]
-        return CGPoint(x: marime.width * coordonateSigura.0, y: marime.height * coordonateSigura.1)
-    }
-
-    private func butonRegiune(_ regiune: RegiuneProgresie, esteCurenta: Bool) -> some View {
-        Button {
-            exploreaza(regiune.id)
-        } label: {
-            VStack(spacing: SpatiiHabitQuest.mic) {
-                ZStack(alignment: .bottomTrailing) {
-                    Image(systemName: simbol(regiune))
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(regiune.esteDeblocata ? culori.textPeAccent : culori.textSecundar)
-                        .frame(width: 44, height: 44)
-                        .background(culoare(regiune), in: Circle())
-                        .overlay {
-                            Circle()
-                                .stroke(esteCurenta ? culori.accentChihlimbar : .clear, lineWidth: 3)
-                        }
-
-                    if regiune.esteExplorata {
-                        Image(systemName: "checkmark.circle.fill")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(culori.progres)
-                            .background(culori.fundalPrincipal, in: Circle())
-                            .offset(x: 3, y: 3)
-                    }
-                }
-
-                Text(regiune.titlu)
-                    .font(TipografieHabitQuest.detaliu.weight(.medium))
-                    .foregroundStyle(culori.textPrincipal)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2)
-                    .frame(width: 94)
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(!regiune.esteDeblocata || regiune.esteExplorata)
-        .accessibilityLabel(regiune.titlu)
-        .accessibilityValue(valoare(regiune))
+    private func culoareStare(_ nod: NodJourneyLume3D) -> Color {
+        if nod.esteViitor { return culori.textSecundar }
+        if nod.areAbatere { return culori.avertisment }
+        return nod.completari > 0 || nod.estePrezent ? culori.progres : culori.textSecundar
     }
 
     private func simbol(_ regiune: RegiuneProgresie) -> String {
+        if regiune.esteExplorata { return "checkmark.circle.fill" }
         if !regiune.esteDeblocata { return "lock.fill" }
-        switch regiune.id {
-        case "inceput": return "door.left.hand.open"
-        case "padurea-soaptelor": return "tree.fill"
-        case "valea-disciplinei": return "mountain.2.fill"
-        case "muntii-cristal": return "diamond.fill"
-        case "ruinele-vechi": return "building.columns.fill"
-        default: return "building.2.fill"
-        }
+        return "mountain.2.fill"
     }
 
-    private func culoare(_ regiune: RegiuneProgresie) -> Color {
-        guard regiune.esteDeblocata else { return culori.suprafataAlternativa }
-        switch regiune.id {
-        case "inceput", "padurea-soaptelor": return culori.progres
-        case "valea-disciplinei", "muntii-cristal": return culori.actiune
-        default: return culori.accentChihlimbar
-        }
-    }
-
-    private func valoare(_ regiune: RegiuneProgresie) -> String {
+    private func stare(_ regiune: RegiuneProgresie) -> String {
         if regiune.esteExplorata { return "Explorată" }
-        if regiune.esteDeblocata { return "Disponibilă pentru explorare" }
-        return "Necesită \(regiune.experientaNecesara) XP"
+        if regiune.esteDeblocata { return "Explorează" }
+        return "\(regiune.experientaNecesara) XP"
     }
 }

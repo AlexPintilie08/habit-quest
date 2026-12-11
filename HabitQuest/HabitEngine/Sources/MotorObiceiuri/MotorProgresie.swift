@@ -27,6 +27,14 @@ public struct PunctActivitateProgresie: Identifiable, Equatable, Sendable {
     public var id: Date { zi }
 }
 
+public struct ZiProgresie: Identifiable, Equatable, Sendable {
+    public let zi: Date
+    public let completariActive: Int
+    public let evenimenteIstorice: Int
+
+    public var id: Date { zi }
+}
+
 public struct SerieObiceiProgresie: Identifiable, Equatable, Sendable {
     public let id: UUID
     public let nume: String
@@ -70,6 +78,7 @@ public struct RaportProgresie: Equatable, Sendable {
     public let activitateUltimele30Zile: [PunctActivitateProgresie]
     public let rataCompletare7Zile: Double
     public let rataCompletare30Zile: Double
+    public let istoricZilnic: [ZiProgresie]
     public let seriiObiceiuri: [SerieObiceiProgresie]
     public let statisticiCategorii: [StatisticaCategorieProgresie]
 
@@ -187,6 +196,7 @@ public final class MotorProgresie {
         activitateUltimele30Zile: [],
         rataCompletare7Zile: 0,
         rataCompletare30Zile: 0,
+        istoricZilnic: [],
         seriiObiceiuri: [],
         statisticiCategorii: []
     )

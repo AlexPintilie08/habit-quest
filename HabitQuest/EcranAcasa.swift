@@ -15,6 +15,7 @@ struct EcranAcasa: View {
     @State private var filaSelectata = FilaAcasa.today
     @State private var gestionarObiceiuri = GestionarObiceiuri()
     @State private var motorProgresie = MotorProgresie()
+    @State private var personaj = StocarePersonaj.incarca()
 
     var body: some View {
         TabView(selection: $filaSelectata) {
@@ -27,7 +28,11 @@ struct EcranAcasa: View {
             .tag(FilaAcasa.today)
 
             NavigationStack {
-                EcranSatProgresie(progresie: motorProgresie)
+                EcranSatProgresie(
+                    progresie: motorProgresie,
+                    gestionar: gestionarObiceiuri,
+                    personaj: personaj
+                )
                     .navigationTitle("Sat")
             }
                 .tabItem {
@@ -39,7 +44,11 @@ struct EcranAcasa: View {
                 .tag(FilaAcasa.sat)
 
             NavigationStack {
-                EcranJourneyProgresie(progresie: motorProgresie)
+                EcranJourneyProgresie(
+                    progresie: motorProgresie,
+                    stareObiceiuri: gestionarObiceiuri.stare,
+                    personaj: personaj
+                )
                     .navigationTitle("Journey")
             }
                 .tabItem {
@@ -52,7 +61,8 @@ struct EcranAcasa: View {
 
             EcranPersonaj(
                 esteActiv: filaSelectata == .character,
-                progresie: motorProgresie
+                progresie: motorProgresie,
+                personaj: $personaj
             )
                 .tabItem {
                     Label(

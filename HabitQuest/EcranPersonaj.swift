@@ -8,7 +8,7 @@ struct EcranPersonaj: View {
     let esteActiv: Bool
     let progresie: MotorProgresie
 
-    @State private var personaj = StocarePersonaj.incarca()
+    @Binding var personaj: Personaj
     @State private var afiseazaAspect = false
     @State private var afiseazaEchipament = false
     @AppStorage("animatiiActive") private var animatiiActive = true

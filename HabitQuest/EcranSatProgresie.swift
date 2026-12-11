@@ -1,49 +1,201 @@
 import MotorObiceiuri
 import SwiftUI
 
+private enum PanouSat: Identifiable {
+    case gestionare
+    case obicei(UUID)
+    case cladire(CladireSat)
+
+    var id: String {
+        switch self {
+        case .gestionare: "gestionare"
+        case let .obicei(id): "obicei-\(id.uuidString)"
+        case let .cladire(cladire): "cladire-\(cladire.id)"
+        }
+    }
+}
+
 struct EcranSatProgresie: View {
     let progresie: MotorProgresie
+    let gestionar: GestionarObiceiuri
+    let personaj: Personaj
 
     @Environment(\.culoriHabitQuest) private var culori
-    @State private var cladireSelectata: CladireSat?
+    @Environment(\.accessibilityReduceMotion) private var reduceMiscarea
+    @AppStorage("animatiiActive") private var animatiiActive = true
+    @State private var panou: PanouSat?
+    @State private var obiceiSelectat: UUID?
+    @State private var resetareCamera = 0
+
+    private var ziuaCurenta: Date { Calendar.autoupdatingCurrent.startOfDay(for: Date()) }
+
+    private var cladiri: [CladireLume3D] {
+        ConstructorLume3D.cladiri(din: gestionar.stare, la: ziuaCurenta)
+    }
+
+    private var configuratie: ConfiguratieScenaLume3D {
+        ConfiguratieScenaLume3D(
+            mod: .sat,
+            cladiri: cladiri,
+            noduri: [],
+            dataSelectata: ziuaCurenta,
+            personaj: personaj,
+            paleta: PaletaScenaLume3D(culori: culori),
+            idConstructieSelectata: obiceiSelectat
+        )
+    }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: SpatiiHabitQuest.sectiune) {
-                VStack(alignment: .leading, spacing: SpatiiHabitQuest.mic) {
-                    Text("Construiește satul pas cu pas")
-                        .font(TipografieHabitQuest.subtitlu)
-                        .foregroundStyle(culori.textPrincipal)
-                    Text("Clădirile cresc cu resurse câștigate din obiceiurile tale.")
-                        .font(TipografieHabitQuest.secundar)
-                        .foregroundStyle(culori.textSecundar)
-                }
-
+                antet
                 RandResurseProgresie(resurse: progresie.raport.resurse)
+                ScenaLumeRealityKit(
+                    configuratie: configuratie,
+                    resetareCamera: resetareCamera,
+                    selecteazaObicei: selecteazaObicei
+                )
+                .frame(height: 460)
+                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .accessibilityLabel("Sat tridimensional. Rotește cu un deget și apropie cu două degete.")
+                controaleScena
 
-                ScenaSatProgresie(cladiri: progresie.cladiri) { cladire in
-                    cladireSelectata = cladire
+                if cladiri.isEmpty {
+                    ContentUnavailableView(
+                        "Satul este pregătit",
+                        systemImage: "house.lodge",
+                        description: Text("Creează un obicei pozitiv pentru a ridica prima construcție.")
+                    )
+                } else {
+                    progresObiceiuri
                 }
 
-                ListaTranzactiiProgresie(tranzactii: progresie.tranzactii)
+                Button {
+                    panou = .gestionare
+                } label: {
+                    Label("Edificii și activitate", systemImage: "building.2.crop.circle")
+                        .frame(maxWidth: .infinity, minHeight: SpatiiHabitQuest.zonaInteractivaMinima)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.large)
 
-                Text("Atinge o clădire pentru nivel și costul următorului upgrade.")
+                Text("Insula se extinde odată cu obiceiurile tale. Atinge o construcție pentru detalii.")
                     .font(TipografieHabitQuest.detaliu)
                     .foregroundStyle(culori.textSecundar)
-                    .frame(maxWidth: .infinity, alignment: .center)
+                    .frame(maxWidth: .infinity)
+                    .multilineTextAlignment(.center)
             }
             .padding(.horizontal, SpatiiHabitQuest.margineEcran)
             .padding(.vertical, SpatiiHabitQuest.sectiune)
-            .frame(maxWidth: 560)
+            .frame(maxWidth: 620)
             .frame(maxWidth: .infinity)
         }
         .background(culori.fundalPrincipal.ignoresSafeArea())
-        .sheet(item: $cladireSelectata) { cladire in
-            PanouCladireProgresie(
-                cladire: cladire,
-                progresie: progresie
-            )
+        .toolbar(.hidden, for: .navigationBar)
+        .sheet(item: $panou) { destinatie in
+            switch destinatie {
+            case .gestionare:
+                PanouGestionareSat(progresie: progresie) { cladire in
+                    panou = .cladire(cladire)
+                }
+            case let .obicei(id):
+                if let obicei = gestionar.stare.obiceiuri.first(where: { $0.id == id }) {
+                    PanouObiceiSat(
+                        obicei: obicei,
+                        cladire: cladiri.first(where: { $0.id == id })
+                    )
+                }
+            case let .cladire(cladire):
+                PanouCladireProgresie(cladire: cladire, progresie: progresie)
+            }
         }
+    }
+
+    private var antet: some View {
+        HStack(alignment: .center, spacing: SpatiiHabitQuest.normal) {
+            VStack(alignment: .leading, spacing: SpatiiHabitQuest.mic) {
+                Text("Sat")
+                    .font(TipografieHabitQuest.titlu)
+                    .foregroundStyle(culori.textPrincipal)
+                    .accessibilityAddTraits(.isHeader)
+                Text("Construcțiile cresc odată cu țintele săptămânale.")
+                    .font(TipografieHabitQuest.secundar)
+                    .foregroundStyle(culori.textSecundar)
+            }
+            Spacer(minLength: 0)
+            Text("\(cladiri.count) \(cladiri.count == 1 ? "obicei" : "obiceiuri")")
+                .font(TipografieHabitQuest.detaliu.weight(.semibold))
+                .foregroundStyle(culori.actiune)
+                .fixedSize()
+        }
+    }
+
+    private var controaleScena: some View {
+        HStack(spacing: SpatiiHabitQuest.normal) {
+            Label("Rotire și zoom", systemImage: "hand.draw")
+                .font(TipografieHabitQuest.detaliu)
+                .foregroundStyle(culori.textSecundar)
+            Spacer()
+            Button {
+                if animatiiActive && !reduceMiscarea {
+                    withAnimation(.easeInOut(duration: 0.2)) { resetareCamera += 1 }
+                } else {
+                    resetareCamera += 1
+                }
+            } label: {
+                Label("Încadrează satul", systemImage: "arrow.up.left.and.arrow.down.right")
+                    .font(TipografieHabitQuest.detaliu.weight(.medium))
+                    .frame(minHeight: SpatiiHabitQuest.zonaInteractivaMinima)
+            }
+            .buttonStyle(.bordered)
+            .accessibilityHint("Centrează camera și arată toate clădirile.")
+        }
+    }
+
+    private var progresObiceiuri: some View {
+        VStack(alignment: .leading, spacing: SpatiiHabitQuest.compact) {
+            Text("Construcții")
+                .font(TipografieHabitQuest.accent)
+                .foregroundStyle(culori.textPrincipal)
+                .accessibilityAddTraits(.isHeader)
+            ForEach(cladiri) { cladire in
+                Button {
+                    obiceiSelectat = cladire.id
+                    panou = .obicei(cladire.id)
+                } label: {
+                    HStack(spacing: SpatiiHabitQuest.normal) {
+                        Image(systemName: cladire.nivel == 0 ? "hammer" : "house.fill")
+                            .font(TipografieHabitQuest.accent)
+                            .foregroundStyle(cladire.nivel == 0 ? culori.textSecundar : culori.actiune)
+                            .frame(width: 34)
+                        VStack(alignment: .leading, spacing: SpatiiHabitQuest.mic) {
+                            Text(cladire.nume)
+                                .font(TipografieHabitQuest.secundar.weight(.semibold))
+                                .foregroundStyle(culori.textPrincipal)
+                            ProgressView(value: cladire.progresSaptamanal)
+                                .tint(cladire.nivel == 0 ? culori.textSecundar : culori.progres)
+                            Text("\(cladire.completariSaptamana) din \(cladire.obiectivSaptamana) completări săptămâna aceasta")
+                                .font(TipografieHabitQuest.detaliu)
+                                .foregroundStyle(culori.textSecundar)
+                        }
+                        Spacer(minLength: 0)
+                        Text(cladire.nivel == 0 ? "Dărăpănată" : "Nivel \(cladire.nivel)")
+                            .font(TipografieHabitQuest.detaliu.weight(.medium))
+                            .foregroundStyle(cladire.nivel == 0 ? culori.textSecundar : culori.progres)
+                    }
+                    .padding(SpatiiHabitQuest.normal)
+                    .background(culori.suprafataSecundara, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(cladire.nume), \(cladire.completariSaptamana) din \(cladire.obiectivSaptamana), \(cladire.nivel == 0 ? "dărăpănată" : "nivelul \(cladire.nivel)")")
+            }
+        }
+    }
+
+    private func selecteazaObicei(_ id: UUID) {
+        obiceiSelectat = id
+        panou = .obicei(id)
     }
 }
 
@@ -59,10 +211,7 @@ private struct RandResurseProgresie: View {
         }
         .padding(.vertical, SpatiiHabitQuest.normal)
         .padding(.horizontal, SpatiiHabitQuest.compact)
-        .background(
-            culori.suprafataSecundara,
-            in: RoundedRectangle(cornerRadius: 14, style: .continuous)
-        )
+        .background(culori.suprafataSecundara, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Resursele satului")
     }
@@ -91,171 +240,91 @@ private struct RandResurseProgresie: View {
     }
 }
 
-private struct ScenaSatProgresie: View {
-    let cladiri: [StareCladireProgresie]
-    let selecteaza: (CladireSat) -> Void
+private struct PanouGestionareSat: View {
+    let progresie: MotorProgresie
+    let selecteazaCladire: (CladireSat) -> Void
 
     @Environment(\.culoriHabitQuest) private var culori
-    @Environment(\.accessibilityReduceMotion) private var reduceMiscarea
-    @AppStorage("animatiiActive") private var animatiiActive = true
+    @Environment(\.dismiss) private var inchide
 
     var body: some View {
-        GeometryReader { geometrie in
-            ZStack {
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .fill(culori.suprafataSecundara)
-
-                StancaInsulei()
-                    .fill(culori.suprafataAlternativa)
-                    .padding(.horizontal, 8)
-                    .padding(.top, 42)
-                    .padding(.bottom, 24)
-
-                TerenInsulei()
-                    .fill(culori.suprafataAlternativa.opacity(0.82))
-                    .padding(.horizontal, 8)
-                    .padding(.top, 14)
-                    .padding(.bottom, 88)
-
-                Path { path in
-                    path.move(to: CGPoint(x: geometrie.size.width * 0.18, y: geometrie.size.height * 0.75))
-                    path.addCurve(
-                        to: CGPoint(x: geometrie.size.width * 0.82, y: geometrie.size.height * 0.28),
-                        control1: CGPoint(x: geometrie.size.width * 0.62, y: geometrie.size.height * 0.74),
-                        control2: CGPoint(x: geometrie.size.width * 0.30, y: geometrie.size.height * 0.31)
-                    )
-                }
-                .stroke(culori.accentChihlimbar.opacity(0.48), style: StrokeStyle(lineWidth: 7, lineCap: .round))
-                .padding(.horizontal, 18)
-
-                ForEach(cladiri) { stare in
-                    Button {
-                        selecteaza(stare.cladire)
-                    } label: {
-                        DiagramaCladireProgresie(stare: stare)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(eticheta(stare))
-                    .frame(width: 96, height: 104)
-                    .position(pozitie(pentru: stare.cladire, in: geometrie.size))
-                }
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-        }
-        .frame(height: 410)
-        .animation(animatiiActive && !reduceMiscarea ? .easeInOut(duration: 0.2) : nil, value: cladiri)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Satul tău. Alege o clădire pentru a o dezvolta.")
-    }
-
-    private func pozitie(pentru cladire: CladireSat, in marime: CGSize) -> CGPoint {
-        let coordonate: (CGFloat, CGFloat)
-        switch cladire {
-        case .casa: coordonate = (0.50, 0.22)
-        case .fierarie: coordonate = (0.23, 0.43)
-        case .biblioteca: coordonate = (0.77, 0.43)
-        case .gradina: coordonate = (0.20, 0.72)
-        case .breasla: coordonate = (0.50, 0.72)
-        case .primarie: coordonate = (0.80, 0.72)
-        }
-        return CGPoint(x: marime.width * coordonate.0, y: marime.height * coordonate.1)
-    }
-
-    private func eticheta(_ stare: StareCladireProgresie) -> String {
-        let nivel = stare.nivel == 0 ? "neconstruită" : "nivelul \(stare.nivel)"
-        return "\(stare.cladire.titlu), \(nivel). Deschide detaliile."
-    }
-}
-
-private struct DiagramaCladireProgresie: View {
-    let stare: StareCladireProgresie
-
-    @Environment(\.culoriHabitQuest) private var culori
-
-    private var inaltime: CGFloat {
-        switch stare.nivel {
-        case 0: 24
-        case 1: 30
-        case 2: 36
-        default: 42
-        }
-    }
-
-    var body: some View {
-        VStack(spacing: SpatiiHabitQuest.mic) {
-            ZStack(alignment: .bottom) {
-                Ellipse()
-                    .fill(culori.textSecundar.opacity(0.16))
-                    .frame(width: 62, height: 12)
-
-                VStack(spacing: 0) {
-                    TriunghiAcoperis()
-                        .fill(stare.nivel == 0 ? culori.textSecundar.opacity(0.55) : culori.accentChihlimbar)
-                        .frame(width: 48, height: 20)
-                    RoundedRectangle(cornerRadius: 5, style: .continuous)
-                        .fill(stare.nivel == 0 ? culori.textSecundar.opacity(0.35) : culori.actiune.opacity(0.72))
-                        .frame(width: 40, height: inaltime)
-                        .overlay {
-                            Image(systemName: stare.nivel == 0 ? "plus" : stare.cladire.simbol)
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(culori.textPeAccent)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.7)
+        NavigationStack {
+            List {
+                Section("Edificii") {
+                    ForEach(progresie.cladiri) { stare in
+                        Button {
+                            selecteazaCladire(stare.cladire)
+                        } label: {
+                            HStack {
+                                Label(stare.cladire.titlu, systemImage: stare.cladire.simbol)
+                                Spacer()
+                                Text(stare.nivel == 0 ? "Neconstruită" : "Nivel \(stare.nivel)")
+                                    .foregroundStyle(culori.textSecundar)
+                            }
                         }
+                        .foregroundStyle(culori.textPrincipal)
+                    }
                 }
-                .padding(.bottom, 5)
+                Section {
+                    ListaTranzactiiProgresie(tranzactii: progresie.tranzactii)
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                } header: {
+                    Text("Activitate economică")
+                }
             }
-            .frame(height: 68, alignment: .bottom)
-
-            Text(stare.cladire.titlu)
-                .font(TipografieHabitQuest.detaliu.weight(.medium))
-                .foregroundStyle(culori.textPrincipal)
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
-                .frame(maxWidth: .infinity)
-
-            Text(stare.nivel == 0 ? "De construit" : "Nivel \(stare.nivel)")
-                .font(TipografieHabitQuest.detaliu)
-                .foregroundStyle(culori.textSecundar)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .contentShape(Rectangle())
-    }
-}
-
-private struct TerenInsulei: Shape {
-    func path(in rect: CGRect) -> Path {
-        Path { path in
-            path.move(to: CGPoint(x: rect.minX + rect.width * 0.08, y: rect.minY + rect.height * 0.42))
-            path.addLine(to: CGPoint(x: rect.minX + rect.width * 0.50, y: rect.minY + rect.height * 0.12))
-            path.addLine(to: CGPoint(x: rect.minX + rect.width * 0.92, y: rect.minY + rect.height * 0.42))
-            path.addLine(to: CGPoint(x: rect.minX + rect.width * 0.50, y: rect.minY + rect.height * 0.72))
-            path.closeSubpath()
+            .scrollContentBackground(.hidden)
+            .background(culori.fundalPrincipal)
+            .navigationTitle("Satul tău")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Gata") { inchide() }
+                }
+            }
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
         }
     }
 }
 
-private struct StancaInsulei: Shape {
-    func path(in rect: CGRect) -> Path {
-        Path { path in
-            path.move(to: CGPoint(x: rect.minX + rect.width * 0.08, y: rect.minY + rect.height * 0.35))
-            path.addLine(to: CGPoint(x: rect.minX + rect.width * 0.50, y: rect.minY + rect.height * 0.62))
-            path.addLine(to: CGPoint(x: rect.minX + rect.width * 0.92, y: rect.minY + rect.height * 0.35))
-            path.addLine(to: CGPoint(x: rect.minX + rect.width * 0.82, y: rect.minY + rect.height * 0.70))
-            path.addLine(to: CGPoint(x: rect.minX + rect.width * 0.50, y: rect.minY + rect.height * 0.92))
-            path.addLine(to: CGPoint(x: rect.minX + rect.width * 0.18, y: rect.minY + rect.height * 0.70))
-            path.closeSubpath()
-        }
-    }
-}
+private struct PanouObiceiSat: View {
+    let obicei: Obicei
+    let cladire: CladireLume3D?
 
-private struct TriunghiAcoperis: Shape {
-    func path(in rect: CGRect) -> Path {
-        Path { path in
-            path.move(to: CGPoint(x: rect.minX, y: rect.maxY))
-            path.addLine(to: CGPoint(x: rect.midX, y: rect.minY))
-            path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
-            path.closeSubpath()
+    @Environment(\.culoriHabitQuest) private var culori
+    @Environment(\.dismiss) private var inchide
+
+    var body: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: SpatiiHabitQuest.sectiune) {
+                Label(cladire?.nume ?? obicei.nume, systemImage: cladire?.nivel == 0 ? "hammer" : "house.fill")
+                    .font(TipografieHabitQuest.subtitlu)
+                    .foregroundStyle(culori.textPrincipal)
+                if let cladire {
+                    LabeledContent("Stare", value: cladire.nivel == 0 ? "Dărăpănată" : "Nivel \(cladire.nivel)")
+                    LabeledContent("Progres săptămânal", value: "\(cladire.completariSaptamana) din \(cladire.obiectivSaptamana)")
+                    ProgressView(value: cladire.progresSaptamanal)
+                        .tint(culori.progres)
+                }
+                LabeledContent("Obiectiv", value: "\(obicei.obiectiv) \(obicei.unitate.denumire(pentru: obicei.obiectiv))")
+                if let categorie = obicei.categorie {
+                    LabeledContent("Categorie", value: categorie.titlu)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(SpatiiHabitQuest.margineEcran)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(culori.fundalPrincipal)
+            .navigationTitle("Obicei")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Gata") { inchide() }
+                }
+            }
+            .presentationDetents([.medium])
+            .presentationDragIndicator(.visible)
         }
     }
 }
@@ -279,21 +348,18 @@ private struct PanouCladireProgresie: View {
                 Label(cladire.titlu, systemImage: cladire.simbol)
                     .font(TipografieHabitQuest.subtitlu)
                     .foregroundStyle(culori.textPrincipal)
-
                 Text(cladire.descriere)
                     .font(TipografieHabitQuest.corp)
                     .foregroundStyle(culori.textSecundar)
 
                 if let stareCladire {
                     LabeledContent("Nivel", value: stareCladire.nivel == 0 ? "Neconstruită" : "\(stareCladire.nivel) din 3")
-
                     if let cost = stareCladire.costUrmator {
-                        LabeledContent("Cost", value: descriere(cost))
+                        LabeledContent("Cost", value: "\(cost.aur) aur · \(cost.lemn) lemn · \(cost.piatra) piatră · \(cost.cristale) cristale")
                     } else {
                         Label("Nivel maxim", systemImage: "checkmark.circle.fill")
                             .foregroundStyle(culori.progres)
                     }
-
                     Button(stareCladire.nivel == 0 ? "Construiește" : "Îmbunătățește") {
                         if progresie.imbunatateste(cladire) {
                             FeedbackHabitQuest.reda(.succes, activ: vibratiiActive)
@@ -312,7 +378,7 @@ private struct PanouCladireProgresie: View {
             .padding(SpatiiHabitQuest.margineEcran)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(culori.fundalPrincipal)
-            .navigationTitle("Sat")
+            .navigationTitle("Edificiu")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -327,9 +393,5 @@ private struct PanouCladireProgresie: View {
                 Text("Continuă obiceiurile pentru a strânge resursele necesare.")
             }
         }
-    }
-
-    private func descriere(_ resurse: ResurseProgresie) -> String {
-        "\(resurse.aur) aur · \(resurse.lemn) lemn · \(resurse.piatra) piatră · \(resurse.cristale) cristale"
     }
 }

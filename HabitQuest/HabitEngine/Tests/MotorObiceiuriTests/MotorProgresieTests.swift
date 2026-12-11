@@ -85,4 +85,35 @@ final class MotorProgresieTests: XCTestCase {
 
         XCTAssertEqual(progresie.raport.rataCompletare7Zile, 2.0 / 3.0, accuracy: 0.0001)
     }
+
+    func testIstoriculZilnicPastreazaEtapaDupaStergereaObiceiului() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let data = calendar.date(from: DateComponents(year: 2026, month: 12, day: 11))!
+        let ziCompletare = calendar.date(byAdding: .day, value: -2, to: data)!
+        let eveniment = EvenimentCompletare(
+            id: "obicei-sters-2026-12-09",
+            zi: ZiCalendaristica(data: ziCompletare, calendar: calendar),
+            xp: 10,
+            categorie: nil,
+            esteActiv: true
+        )
+
+        var stare = StareProgresie()
+        stare.evenimenteCompletare = [eveniment]
+        stare.categoriiCompletariMigrata = true
+
+        let numeSuite = "MotorProgresieTests-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: numeSuite))
+        defer { defaults.removePersistentDomain(forName: numeSuite) }
+        defaults.set(try JSONEncoder().encode(stare), forKey: MotorProgresie.cheiePersistenta)
+
+        let progresie = MotorProgresie(defaults: defaults, calendar: calendar, dataCurenta: { data })
+        progresie.reconciliaza(cu: StareObiceiuri(), la: data)
+
+        let ziSalvata = try XCTUnwrap(progresie.raport.istoricZilnic.first)
+        XCTAssertEqual(ziSalvata.zi, calendar.startOfDay(for: ziCompletare))
+        XCTAssertEqual(ziSalvata.completariActive, 0)
+        XCTAssertEqual(ziSalvata.evenimenteIstorice, 1)
+    }
 }
