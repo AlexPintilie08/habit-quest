@@ -33,8 +33,7 @@ struct BannerNivelNou: View {
     }
 }
 
-struct CardAventurierProgresie: View {
-    let nume: String
+struct CardProgresPersonajXP: View {
     let raport: RaportProgresie
 
     @Environment(\.culoriHabitQuest) private var culori
@@ -42,55 +41,31 @@ struct CardAventurierProgresie: View {
     @AppStorage("animatiiActive") private var animatiiActive = true
 
     var body: some View {
-        HStack(spacing: SpatiiHabitQuest.normal) {
-            Image("PersonajPlaceholderErou")
-                .resizable()
-                .scaledToFit()
-                .frame(width: 48, height: 72)
-                .accessibilityHidden(true)
-
-            VStack(alignment: .leading, spacing: SpatiiHabitQuest.mic) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(nume)
-                        .font(TipografieHabitQuest.accent)
-                        .foregroundStyle(culori.textPrincipal)
-                        .lineLimit(1)
-
-                    Spacer(minLength: SpatiiHabitQuest.mic)
-
-                    Label("\(raport.streakCurent) zile", systemImage: "flame")
-                        .font(TipografieHabitQuest.detaliu)
-                        .foregroundStyle(culori.accentChihlimbar)
-                        .fixedSize()
-                }
-
-                HStack {
-                    Text("Nivel \(raport.nivel) · \(raport.titluAventurier)")
-                        .font(TipografieHabitQuest.secundar.weight(.semibold))
-                    Spacer()
-                    Text("\(raport.experientaInNivel) / \(raport.experientaUrmatorNivel) XP")
-                        .font(TipografieHabitQuest.detaliu.monospacedDigit())
-                        .foregroundStyle(culori.textSecundar)
-                }
-                .foregroundStyle(culori.textPrincipal)
-
-                ProgressView(value: raport.progresNivel)
-                    .tint(culori.actiune)
-                    .animation(
-                        animatiiActive && !reduceMiscarea ? MiscareHabitQuest.scurta : nil,
-                        value: raport.experientaTotala
-                    )
-                    .accessibilityLabel("Progres nivel \(raport.nivel)")
-                    .accessibilityValue("\(Int((raport.progresNivel * 100).rounded())) la sută")
+        VStack(alignment: .leading, spacing: SpatiiHabitQuest.mic) {
+            HStack {
+                Label("Nivel Character \(raport.nivel)", systemImage: "sparkles")
+                    .font(TipografieHabitQuest.accent)
+                    .foregroundStyle(culori.textPrincipal)
+                Spacer(minLength: SpatiiHabitQuest.mic)
+                Text("\(raport.experientaTotala) XP total")
+                    .font(TipografieHabitQuest.detaliu.monospacedDigit())
+                    .foregroundStyle(culori.textSecundar)
             }
+
+            ProgressView(value: raport.progresNivel)
+                .tint(culori.actiune)
+                .animation(
+                    animatiiActive && !reduceMiscarea ? MiscareHabitQuest.scurta : nil,
+                    value: raport.experientaTotala
+                )
+                .accessibilityLabel("Progres spre nivelul Character \(raport.nivel + 1)")
+                .accessibilityValue("\(raport.experientaInNivel) din \(raport.experientaUrmatorNivel) XP")
+
+            Text("\(raport.experientaInNivel) / \(raport.experientaUrmatorNivel) XP până la nivelul următor")
+                .font(TipografieHabitQuest.detaliu.monospacedDigit())
+                .foregroundStyle(culori.textSecundar)
         }
-        .padding(SpatiiHabitQuest.normal)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            culori.suprafataSecundara,
-            in: RoundedRectangle(cornerRadius: 16, style: .continuous)
-        )
-        .accessibilityElement(children: .contain)
     }
 }
 
@@ -155,7 +130,7 @@ struct RandMisiuneProgresie: View {
             HStack {
                 Text("\(misiune.progres) din \(misiune.obiectiv)")
                 Spacer()
-                Text("\(misiune.recompensaXP) XP · \(misiune.recompensa.aur) aur")
+                Text(sumarRecompensa)
             }
             .font(TipografieHabitQuest.detaliu.monospacedDigit())
             .foregroundStyle(culori.textSecundar)
@@ -166,6 +141,19 @@ struct RandMisiuneProgresie: View {
             in: RoundedRectangle(cornerRadius: 14, style: .continuous)
         )
         .accessibilityElement(children: .contain)
+    }
+
+    private var sumarRecompensa: String {
+        let resurse = [
+            (misiune.recompensa.aur, "aur"),
+            (misiune.recompensa.lemn, "lemn"),
+            (misiune.recompensa.piatra, "piatră"),
+            (misiune.recompensa.cristale, "cristale")
+        ]
+        .filter { $0.0 > 0 }
+        .map { "\($0.0) \($0.1)" }
+
+        return resurse.isEmpty ? "Fără recompense" : resurse.joined(separator: " · ")
     }
 }
 

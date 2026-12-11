@@ -37,7 +37,7 @@ extension MotorProgresie {
             return TranzactieProgresie(
                 id: "completare-\(eveniment.id)",
                 titlu: "Completare obicei",
-                detalii: "\(eveniment.xp) XP · 5 aur",
+                detalii: "5 aur",
                 data: data,
                 resurse: ResurseProgresie(aur: 5),
                 esteCheltuiala: false
@@ -47,9 +47,21 @@ extension MotorProgresie {
             TranzactieProgresie(
                 id: "recompensa-\(recompensa.id)",
                 titlu: titluRecompensa(recompensa.id),
-                detalii: "\(recompensa.xp) XP · \(sumarResurse(recompensa.resurse))",
+                detalii: sumarResurse(recompensa.resurse),
                 data: recompensa.data,
                 resurse: recompensa.resurse,
+                esteCheltuiala: false
+            )
+        }
+        let milestoneuri = starePersistenta.evenimenteMilestoneObicei.map { eveniment in
+            TranzactieProgresie(
+                id: eveniment.id,
+                titlu: "Habit Level \(eveniment.nivelObicei) · \(eveniment.numeObicei)",
+                detalii: eveniment.esteActiv
+                    ? "+\(eveniment.xpPersonaj) Character XP"
+                    : "Recompensă retrasă · \(eveniment.xpPersonaj) XP",
+                data: eveniment.data,
+                resurse: ResurseProgresie(),
                 esteCheltuiala: false
             )
         }
@@ -63,7 +75,7 @@ extension MotorProgresie {
                 esteCheltuiala: true
             )
         }
-        return (evenimenteCompletare + recompense + cheltuieli)
+        return (evenimenteCompletare + milestoneuri + recompense + cheltuieli)
             .sorted { $0.data > $1.data }
             .prefix(12)
             .map { $0 }
@@ -106,7 +118,7 @@ extension MotorProgresie {
         stareNoua.recompenseMisiuni.append(
             RecompensaMisiune(
                 id: id,
-                xp: misiune.recompensaXP,
+                xp: 0,
                 resurse: misiune.recompensa,
                 data: dataCurenta()
             )
@@ -130,7 +142,7 @@ extension MotorProgresie {
         stareNoua.recompenseMisiuni.append(
             RecompensaMisiune(
                 id: "explorare-\(id)",
-                xp: 10 + index * 5,
+                xp: 0,
                 resurse: ResurseProgresie(aur: 5 + index * 5, lemn: index > 0 ? 1 : 0),
                 data: dataCurenta()
             )
@@ -208,7 +220,6 @@ extension MotorProgresie {
                 descriere: "Completează obiceiurile zilnice de azi.",
                 progres: completariAzi,
                 obiectiv: obiectiv,
-                xp: 15,
                 recompensa: ResurseProgresie(aur: 10)
             ))
             rezultate.append(misiune(
@@ -217,7 +228,6 @@ extension MotorProgresie {
                 descriere: "Încheie toate obiceiurile zilnice programate.",
                 progres: completariAzi,
                 obiectiv: zilnice.count,
-                xp: 25,
                 recompensa: ResurseProgresie(aur: 15, lemn: 1)
             ))
         }
@@ -228,7 +238,6 @@ extension MotorProgresie {
             descriere: "Înregistrează 15 completări săptămâna aceasta.",
             progres: completariSaptamana,
             obiectiv: 15,
-            xp: 35,
             recompensa: ResurseProgresie(aur: 25, piatra: 1)
         ))
 
@@ -242,7 +251,6 @@ extension MotorProgresie {
             descriere: "Înregistrează \(urmatorulPrag) de completări în total.",
             progres: min(raport.completariIstorice, urmatorulPrag),
             obiectiv: urmatorulPrag,
-            xp: 20,
             recompensa: ResurseProgresie(aur: 20, lemn: 1)
         ))
 
@@ -252,7 +260,6 @@ extension MotorProgresie {
             descriere: "Completează cel puțin un obicei zilnic timp de șapte zile la rând.",
             progres: raport.streakRecord,
             obiectiv: 7,
-            xp: 30,
             recompensa: ResurseProgresie(aur: 20, cristale: 1)
         ))
         rezultate.append(misiune(
@@ -261,7 +268,6 @@ extension MotorProgresie {
             descriere: "Ajungi la nivelul 5.",
             progres: raport.nivel,
             obiectiv: 5,
-            xp: 40,
             recompensa: ResurseProgresie(aur: 30, piatra: 1)
         ))
         rezultate.append(misiune(
@@ -270,7 +276,6 @@ extension MotorProgresie {
             descriere: "Construiește sau îmbunătățește o clădire.",
             progres: niveluriCladiri.values.max() ?? 0,
             obiectiv: 1,
-            xp: 20,
             recompensa: ResurseProgresie(aur: 15, lemn: 1)
         ))
         return rezultate
@@ -282,7 +287,6 @@ extension MotorProgresie {
         descriere: String,
         progres: Int,
         obiectiv: Int,
-        xp: Int,
         recompensa: ResurseProgresie
     ) -> MisiuneProgresie {
         MisiuneProgresie(
@@ -291,7 +295,6 @@ extension MotorProgresie {
             descriere: descriere,
             progres: min(max(progres, 0), obiectiv),
             obiectiv: obiectiv,
-            recompensaXP: xp,
             recompensa: recompensa,
             esteRevendicata: esteMisiuneRevendicata(id)
         )

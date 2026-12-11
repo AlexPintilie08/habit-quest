@@ -97,7 +97,6 @@ public struct MisiuneProgresie: Identifiable, Equatable, Sendable {
     public let descriere: String
     public let progres: Int
     public let obiectiv: Int
-    public let recompensaXP: Int
     public let recompensa: ResurseProgresie
     public let esteRevendicata: Bool
 
@@ -201,6 +200,8 @@ public final class MotorProgresie {
         statisticiCategorii: []
     )
     public internal(set) var mesajEroare: String?
+    public internal(set) var progresExperientaObiceiuri: [ProgresExperientaObicei] = []
+    public internal(set) var evenimenteMilestoneObicei: [EvenimentMilestoneObicei] = []
 
     @ObservationIgnored var starePersistenta: StareProgresie
     @ObservationIgnored var stareObiceiuriCurenta = StareObiceiuri()
@@ -230,8 +231,12 @@ public final class MotorProgresie {
 
     public func reconciliaza(cu stareObiceiuri: StareObiceiuri, la data: Date? = nil) {
         let data = data ?? dataCurenta()
-        stareObiceiuriCurenta = stareObiceiuri
         var stareNoua = starePersistenta
+        let progresNouObiceiuri = MotorExperientaObiceiuri.calculeaza(
+            din: stareObiceiuri,
+            la: data,
+            calendar: calendar
+        )
         let obiceiuriDupaID = stareObiceiuri.obiceiuri.reduce(into: [UUID: Obicei]()) { rezultat, obicei in
             rezultat[obicei.id] = obicei
         }
@@ -253,7 +258,7 @@ public final class MotorProgresie {
                 EvenimentCompletare(
                     id: completare.id,
                     zi: completare.zi,
-                    xp: obicei.dificultate?.experienta ?? DificultateObicei.usor.experienta,
+                    xp: 0,
                     categorie: obicei.categorie,
                     esteActiv: true
                 )
@@ -284,26 +289,13 @@ public final class MotorProgresie {
             stareNoua.milestonesStreak.insert(prag)
         }
 
+        StareProgresie.actualizeazaEvenimenteMilestone(
+            stareNoua: &stareNoua,
+            progres: progresNouObiceiuri
+        )
+
         let xp = experienta(din: stareNoua)
         let nivel = nivelPentru(xp).nivel
-        if nivel >= 2 {
-            for nivelAtins in 2...nivel {
-                let id = "nivel-recompensa-\(nivelAtins)"
-                guard !stareNoua.recompenseMisiuni.contains(where: { $0.id == id }) else { continue }
-                stareNoua.recompenseMisiuni.append(
-                    RecompensaMisiune(
-                        id: id,
-                        xp: 0,
-                        resurse: ResurseProgresie(
-                            aur: 10 + nivelAtins * 5,
-                            lemn: nivelAtins.isMultiple(of: 3) ? 1 : 0,
-                            piatra: nivelAtins.isMultiple(of: 5) ? 1 : 0
-                        ),
-                        data: data
-                    )
-                )
-            }
-        }
         if nivel >= 5 { stareNoua.realizari.insert("nivel-5") }
         if stareNoua.completariIstoriceMaxime >= 1 { stareNoua.realizari.insert("primii-pasi") }
         if stareNoua.completariIstoriceMaxime >= 10 { stareNoua.realizari.insert("10-completari") }
@@ -317,8 +309,16 @@ public final class MotorProgresie {
         }
 
         if stareNoua != starePersistenta {
-            salveaza(stareNoua)
+            if salveaza(stareNoua) {
+                stareObiceiuriCurenta = stareObiceiuri
+                progresExperientaObiceiuri = progresNouObiceiuri
+                evenimenteMilestoneObicei = starePersistenta.evenimenteMilestoneObicei
+                actualizeazaRaport(la: data)
+            }
         } else {
+            stareObiceiuriCurenta = stareObiceiuri
+            progresExperientaObiceiuri = progresNouObiceiuri
+            evenimenteMilestoneObicei = starePersistenta.evenimenteMilestoneObicei
             actualizeazaRaport(la: data)
         }
     }
@@ -366,11 +366,14 @@ struct StareProgresie: Codable, Equatable {
     var cheltuieli: [CheltuialaProgresie] = []
     var niveluriCladiri: [String: Int] = [:]
     var categoriiCompletariMigrata = false
+    var versiuneExperienta = 0
+    var evenimenteMilestoneObicei: [EvenimentMilestoneObicei] = []
 
     private enum CodingKeys: String, CodingKey {
         case evenimenteCompletare, zilePerfecte, milestonesStreak, realizari
         case regiuniDeblocate, regiuniExplorate, completariIstoriceMaxime, streakRecord
         case recompenseMisiuni, cheltuieli, niveluriCladiri, categoriiCompletariMigrata
+        case versiuneExperienta, evenimenteMilestoneObicei
     }
 
     init() {}
@@ -389,5 +392,51 @@ struct StareProgresie: Codable, Equatable {
         cheltuieli = try valori.decodeIfPresent([CheltuialaProgresie].self, forKey: .cheltuieli) ?? []
         niveluriCladiri = try valori.decodeIfPresent([String: Int].self, forKey: .niveluriCladiri) ?? [:]
         categoriiCompletariMigrata = try valori.decodeIfPresent(Bool.self, forKey: .categoriiCompletariMigrata) ?? false
+        versiuneExperienta = try valori.decodeIfPresent(Int.self, forKey: .versiuneExperienta) ?? 0
+        evenimenteMilestoneObicei = try valori.decodeIfPresent(
+            [EvenimentMilestoneObicei].self,
+            forKey: .evenimenteMilestoneObicei
+        ) ?? []
+    }
+
+    static func actualizeazaEvenimenteMilestone(
+        stareNoua: inout StareProgresie,
+        progres: [ProgresExperientaObicei]
+    ) {
+        if stareNoua.versiuneExperienta < ConfiguratieExperientaHabitQuest.versiune {
+            stareNoua.evenimenteMilestoneObicei = []
+        }
+        let candidati = progres.flatMap(\.evenimenteMilestone)
+        let candidatDupaID = Dictionary(candidati.map { ($0.id, $0) }, uniquingKeysWith: { primul, _ in primul })
+        var indexDupaID: [String: Int] = [:]
+        var unice: [EvenimentMilestoneObicei] = []
+        for eveniment in stareNoua.evenimenteMilestoneObicei {
+            guard indexDupaID[eveniment.id] == nil else { continue }
+            indexDupaID[eveniment.id] = unice.count
+            unice.append(eveniment)
+        }
+
+        for index in unice.indices {
+            let id = unice[index].id
+            if let candidat = candidatDupaID[id] {
+                unice[index].esteActiv = true
+                unice[index].numeObicei = candidat.numeObicei
+                unice[index].categorie = candidat.categorie
+                unice[index].data = candidat.data
+            } else {
+                unice[index].esteActiv = false
+            }
+        }
+
+        for candidat in candidati where indexDupaID[candidat.id] == nil {
+            indexDupaID[candidat.id] = unice.count
+            unice.append(candidat)
+        }
+
+        stareNoua.versiuneExperienta = ConfiguratieExperientaHabitQuest.versiune
+        stareNoua.evenimenteMilestoneObicei = unice.sorted {
+            if $0.data != $1.data { return $0.data < $1.data }
+            return $0.id < $1.id
+        }
     }
 }

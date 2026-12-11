@@ -286,6 +286,7 @@ struct EcranJourneyProgresie: View {
                         esteCompletat: gestionar.esteCompletatAstazi(obicei.id),
                         actiuneCompletare: { comutaCompletarea(obicei) },
                         rezultatZi: gestionar.rezultatAstazi(pentru: obicei.id),
+                        progres: nil,
                         actiuneRezultat: { inregistreaza($0, pentru: obicei) }
                     )
                 }

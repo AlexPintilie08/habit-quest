@@ -130,6 +130,8 @@ struct EcranPersonaj: View {
             Label(personaj.clasa.titlu, systemImage: "shield.lefthalf.filled")
                 .font(TipografieHabitQuest.secundar)
                 .foregroundStyle(culori.textSecundar)
+
+            CardProgresPersonajXP(raport: progresie.raport)
         }
         .frame(maxWidth: .infinity)
     }

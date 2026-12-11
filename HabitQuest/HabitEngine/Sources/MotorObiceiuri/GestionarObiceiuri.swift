@@ -566,6 +566,7 @@ public final class GestionarObiceiuri {
                 obiectiv: pastreazaContextul ? anterior?.obiectiv ?? obicei.obiectiv : obicei.obiectiv,
                 unitate: pastreazaContextul ? anterior?.unitate ?? obicei.unitate : obicei.unitate,
                 frecventa: pastreazaContextul ? anterior?.frecventa ?? obicei.frecventa : obicei.frecventa,
+                categorie: pastreazaContextul ? anterior?.categorie ?? obicei.categorie : obicei.categorie,
                 rezultat: rezultat,
                 rezultatSaptamanal: anterior?.rezultatSaptamanal
             )
@@ -629,6 +630,7 @@ public final class GestionarObiceiuri {
                             obiectiv: obicei.obiectiv,
                             unitate: obicei.unitate,
                             frecventa: obicei.frecventa,
+                            categorie: obicei.categorie,
                             rezultat: .inAsteptare
                         )
                     )
@@ -658,6 +660,7 @@ public final class GestionarObiceiuri {
                             obiectiv: obicei.obiectiv,
                             unitate: obicei.unitate,
                             frecventa: obicei.frecventa,
+                            categorie: obicei.categorie,
                             rezultat: .inAsteptare
                         )
                     )
@@ -684,6 +687,7 @@ public final class GestionarObiceiuri {
                 obiectiv: obicei.obiectiv,
                 unitate: obicei.unitate,
                 frecventa: obicei.frecventa,
+                categorie: obicei.categorie,
                 rezultat: .inAsteptare
             )
         }

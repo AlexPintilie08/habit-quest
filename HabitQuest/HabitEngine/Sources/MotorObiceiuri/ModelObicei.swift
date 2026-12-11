@@ -12,14 +12,6 @@ public enum DificultateObicei: String, Codable, CaseIterable, Identifiable, Send
 
     public var id: Self { self }
 
-    public var experienta: Int {
-        switch self {
-        case .usor: 10
-        case .mediu: 20
-        case .dificil: 35
-        }
-    }
-
     public var titlu: String {
         switch self {
         case .usor: "Ușor"
@@ -55,6 +47,34 @@ public enum CategorieObicei: String, Codable, CaseIterable, Identifiable, Sendab
         case .disciplina: "scope"
         case .sanatate: "heart"
         case .creativitate: "paintpalette"
+        }
+    }
+
+    public var familieCosmetica: FamilieCosmetica {
+        switch self {
+        case .invatare: .mage
+        case .activitateFizica: .paladin
+        case .sanatate: .druid
+        case .disciplina: .guardian
+        case .creativitate: .artisan
+        }
+    }
+}
+
+public enum FamilieCosmetica: String, Codable, CaseIterable, Sendable {
+    case mage
+    case paladin
+    case druid
+    case guardian
+    case artisan
+
+    public var titlu: String {
+        switch self {
+        case .mage: "Mage"
+        case .paladin: "Paladin"
+        case .druid: "Druid"
+        case .guardian: "Guardian"
+        case .artisan: "Artisan"
         }
     }
 }
@@ -218,6 +238,7 @@ public struct IntrareInstantaneuZi: Codable, Equatable, Identifiable, Sendable {
     public var obiectiv: Int?
     public var unitate: UnitateObiectiv?
     public var frecventa: FrecventaObicei?
+    public var categorie: CategorieObicei?
     public var rezultat: RezultatObiceiZi
     public var rezultatSaptamanal: RezultatObiceiZi?
 
@@ -230,6 +251,7 @@ public struct IntrareInstantaneuZi: Codable, Equatable, Identifiable, Sendable {
         obiectiv: Int? = nil,
         unitate: UnitateObiectiv? = nil,
         frecventa: FrecventaObicei? = nil,
+        categorie: CategorieObicei? = nil,
         rezultat: RezultatObiceiZi,
         rezultatSaptamanal: RezultatObiceiZi? = nil
     ) {
@@ -239,12 +261,13 @@ public struct IntrareInstantaneuZi: Codable, Equatable, Identifiable, Sendable {
         self.obiectiv = obiectiv
         self.unitate = unitate
         self.frecventa = frecventa
+        self.categorie = categorie
         self.rezultat = rezultat
         self.rezultatSaptamanal = rezultatSaptamanal
     }
 
     private enum CodingKeys: String, CodingKey {
-        case obiceiID, nume, tip, obiectiv, unitate, frecventa, rezultat, rezultatSaptamanal
+        case obiceiID, nume, tip, obiectiv, unitate, frecventa, categorie, rezultat, rezultatSaptamanal
     }
 
     public init(from decoder: Decoder) throws {
@@ -255,6 +278,7 @@ public struct IntrareInstantaneuZi: Codable, Equatable, Identifiable, Sendable {
         obiectiv = try valori.decodeIfPresent(Int.self, forKey: .obiectiv)
         unitate = try valori.decodeIfPresent(UnitateObiectiv.self, forKey: .unitate)
         frecventa = try valori.decodeIfPresent(FrecventaObicei.self, forKey: .frecventa)
+        categorie = try valori.decodeIfPresent(CategorieObicei.self, forKey: .categorie)
         rezultat = try valori.decode(RezultatObiceiZi.self, forKey: .rezultat)
         rezultatSaptamanal = try valori.decodeIfPresent(RezultatObiceiZi.self, forKey: .rezultatSaptamanal)
     }
@@ -267,6 +291,7 @@ public struct IntrareInstantaneuZi: Codable, Equatable, Identifiable, Sendable {
         try valori.encodeIfPresent(obiectiv, forKey: .obiectiv)
         try valori.encodeIfPresent(unitate, forKey: .unitate)
         try valori.encodeIfPresent(frecventa, forKey: .frecventa)
+        try valori.encodeIfPresent(categorie, forKey: .categorie)
         try valori.encode(rezultat, forKey: .rezultat)
         try valori.encodeIfPresent(rezultatSaptamanal, forKey: .rezultatSaptamanal)
     }

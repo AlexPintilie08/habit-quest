@@ -11,8 +11,18 @@ extension MotorProgresie {
         let ultimele30 = completariActive.filter { dateaza($0.zi, dupaSauLa: prag30) }.count
         let streakuri = calculeazaStreakuri(din: stareObiceiuriCurenta, panaLa: data)
         let resurse = calculeazaResurse(din: starePersistenta, completariActive: completariActive.count)
-        let activitate7 = calculeazaActivitate(completariActive, zile: 7, panaLa: data)
-        let activitate30 = calculeazaActivitate(completariActive, zile: 30, panaLa: data)
+        let activitate7 = calculeazaActivitate(
+            completari: completariActive,
+            milestoneuri: starePersistenta.evenimenteMilestoneObicei.filter(\.esteActiv),
+            zile: 7,
+            panaLa: data
+        )
+        let activitate30 = calculeazaActivitate(
+            completari: completariActive,
+            milestoneuri: starePersistenta.evenimenteMilestoneObicei.filter(\.esteActiv),
+            zile: 30,
+            panaLa: data
+        )
         let istoricZilnic = Dictionary(grouping: starePersistenta.evenimenteCompletare, by: \.zi.id)
             .values
             .compactMap { evenimente -> ZiProgresie? in
@@ -47,9 +57,12 @@ extension MotorProgresie {
             seriiObiceiuri: calculeazaSeriiObiceiuri(panaLa: data),
             statisticiCategorii: CategorieObicei.allCases.map { categorie in
                 let evenimente = completariActive.filter { $0.categorie == categorie }
+                let milestoneuri = starePersistenta.evenimenteMilestoneObicei.filter {
+                    $0.esteActiv && $0.categorie == categorie
+                }
                 return StatisticaCategorieProgresie(
                     categorie: categorie,
-                    experienta: evenimente.reduce(0) { $0 + $1.xp },
+                    experienta: milestoneuri.reduce(0) { $0 + $1.xpPersonaj },
                     completari: evenimente.count
                 )
             }
@@ -57,21 +70,25 @@ extension MotorProgresie {
     }
 
     private func calculeazaActivitate(
-        _ evenimente: [EvenimentCompletare],
+        completari evenimente: [EvenimentCompletare],
+        milestoneuri: [EvenimentMilestoneObicei],
         zile numarZile: Int,
         panaLa data: Date
     ) -> [PunctActivitateProgresie] {
         let azi = calendar.startOfDay(for: data)
         guard let inceput = calendar.date(byAdding: .day, value: 1 - numarZile, to: azi) else { return [] }
-        let dupaZi = Dictionary(grouping: evenimente) { $0.zi.id }
+        let completariDupaZi = Dictionary(grouping: evenimente) { $0.zi.id }
+        let xpDupaZi = Dictionary(grouping: milestoneuri) {
+            ZiCalendaristica(data: $0.data, calendar: calendar).id
+        }
 
         return (0..<numarZile).compactMap { offset in
             guard let zi = calendar.date(byAdding: .day, value: offset, to: inceput) else { return nil }
-            let evenimenteZi = dupaZi[ZiCalendaristica(data: zi, calendar: calendar).id, default: []]
+            let ziID = ZiCalendaristica(data: zi, calendar: calendar).id
             return PunctActivitateProgresie(
                 zi: zi,
-                completari: evenimenteZi.count,
-                experienta: evenimenteZi.reduce(0) { $0 + $1.xp }
+                completari: completariDupaZi[ziID, default: []].count,
+                experienta: xpDupaZi[ziID, default: []].reduce(0) { $0 + $1.xpPersonaj }
             )
         }
     }
@@ -220,11 +237,9 @@ extension MotorProgresie {
     }
 
     func experienta(din stare: StareProgresie) -> Int {
-        let completari = stare.evenimenteCompletare.filter(\.esteActiv).reduce(0) { $0 + $1.xp }
-        let bonusZile = stare.zilePerfecte.count * 50
-        let bonusStreak = stare.milestonesStreak.count * 15
-        let bonusMisiuni = stare.recompenseMisiuni.reduce(0) { $0 + $1.xp }
-        return completari + bonusZile + bonusStreak + bonusMisiuni
+        stare.evenimenteMilestoneObicei
+            .filter(\.esteActiv)
+            .reduce(0) { $0 + $1.xpPersonaj }
     }
 
     private func calculeazaResurse(din stare: StareProgresie, completariActive: Int) -> ResurseProgresie {
@@ -257,13 +272,8 @@ extension MotorProgresie {
     }
 
     func nivelPentru(_ xp: Int) -> (nivel: Int, inNivel: Int, pentruUrmator: Int) {
-        var xpRamas = max(0, xp)
-        var nivel = 1
-        while xpRamas >= 100 + 50 * (nivel - 1) {
-            xpRamas -= 100 + 50 * (nivel - 1)
-            nivel += 1
-        }
-        return (nivel, xpRamas, 100 + 50 * (nivel - 1))
+        let nivel = ConfiguratieExperientaHabitQuest.nivelPersonaj(pentru: xp)
+        return (nivel.nivel, nivel.xpInNivel, nivel.xpUrmatorulNivel)
     }
 
     func inregistreazaZilePerfecte(in stare: inout StareProgresie, din date: StareObiceiuri, la data: Date) {
@@ -359,6 +369,10 @@ extension MotorProgresie {
         }
         defaults.set(date, forKey: Self.cheiePersistenta)
         starePersistenta = stareNoua
+        evenimenteMilestoneObicei = stareNoua.evenimenteMilestoneObicei
+        if stareNoua.versiuneExperienta == 0 {
+            progresExperientaObiceiuri = []
+        }
         mesajEroare = nil
         actualizeazaRaport(la: dataCurenta())
         return true

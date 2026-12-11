@@ -103,7 +103,8 @@ struct EcranStatisticiProgresie: View {
         ScrollView {
             VStack(alignment: .leading, spacing: SpatiiHabitQuest.sectiune) {
                 PanouStatisticiPersonaj(progresie: progresie)
-                atribute
+                progresPeCategorie
+                istoricMilestoneuri
                 grafice
                 seriiObiceiuri
                 ListaRealizariProgresie(realizari: progresie.realizari)
@@ -118,14 +119,14 @@ struct EcranStatisticiProgresie: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    private var atribute: some View {
+    private var progresPeCategorie: some View {
         VStack(alignment: .leading, spacing: SpatiiHabitQuest.compact) {
-            Text("Atribute")
+            Text("Progres pe categorie")
                 .font(TipografieHabitQuest.accent)
                 .foregroundStyle(culori.textPrincipal)
                 .accessibilityAddTraits(.isHeader)
 
-            Text("XP-ul este atribuit numai obiceiurilor clasificate de tine.")
+            Text("Character XP se acordă la pragurile de progres ale obiceiurilor.")
                 .font(TipografieHabitQuest.detaliu)
                 .foregroundStyle(culori.textSecundar)
                 .fixedSize(horizontal: false, vertical: true)
@@ -136,9 +137,55 @@ struct EcranStatisticiProgresie: View {
                         .font(TipografieHabitQuest.detaliu.monospacedDigit())
                         .foregroundStyle(culori.textPrincipal)
                 } label: {
-                    Label(statistica.categorie.titlu, systemImage: statistica.categorie.simbol)
+                    Label(
+                        "\(statistica.categorie.titlu) · \(statistica.categorie.familieCosmetica.titlu)",
+                        systemImage: statistica.categorie.simbol
+                    )
                         .font(TipografieHabitQuest.secundar)
                         .foregroundStyle(culori.textSecundar)
+                }
+            }
+        }
+        .padding(SpatiiHabitQuest.normal)
+        .background(culori.suprafataSecundara, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    private var istoricMilestoneuri: some View {
+        VStack(alignment: .leading, spacing: SpatiiHabitQuest.compact) {
+            Text("Istoric Character XP")
+                .font(TipografieHabitQuest.accent)
+                .foregroundStyle(culori.textPrincipal)
+                .accessibilityAddTraits(.isHeader)
+
+            let evenimente = progresie.evenimenteMilestoneObicei.sorted { $0.data > $1.data }
+            if evenimente.isEmpty {
+                Text("Recompensele apar când un obicei atinge un prag de nivel.")
+                    .font(TipografieHabitQuest.secundar)
+                    .foregroundStyle(culori.textSecundar)
+            } else {
+                ForEach(evenimente) { eveniment in
+                    HStack(alignment: .top, spacing: SpatiiHabitQuest.normal) {
+                        Image(systemName: eveniment.esteActiv ? "sparkles" : "arrow.uturn.backward.circle")
+                            .foregroundStyle(eveniment.esteActiv ? culori.accentChihlimbar : culori.textSecundar)
+                            .frame(width: 24)
+                            .accessibilityHidden(true)
+
+                        VStack(alignment: .leading, spacing: SpatiiHabitQuest.mic) {
+                            Text("\(eveniment.numeObicei) · Nivel \(eveniment.nivelObicei)")
+                                .font(TipografieHabitQuest.secundar.weight(.semibold))
+                                .foregroundStyle(culori.textPrincipal)
+                            Text(eveniment.esteActiv
+                                 ? "+\(eveniment.xpPersonaj) Character XP"
+                                 : "Recompensă retrasă · \(eveniment.xpPersonaj) XP")
+                                .font(TipografieHabitQuest.detaliu)
+                                .foregroundStyle(culori.textSecundar)
+                            Text(eveniment.data.formatted(date: .abbreviated, time: .omitted))
+                                .font(TipografieHabitQuest.detaliu)
+                                .foregroundStyle(culori.textSecundar)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .accessibilityElement(children: .combine)
                 }
             }
         }
@@ -178,13 +225,13 @@ struct EcranStatisticiProgresie: View {
             }
 
             VStack(alignment: .leading, spacing: SpatiiHabitQuest.compact) {
-                Text("Experiență din completări · 7 zile")
+                Text("Character XP · 7 zile")
                     .font(TipografieHabitQuest.accent)
                     .foregroundStyle(culori.textPrincipal)
                     .accessibilityAddTraits(.isHeader)
 
                 if progresie.raport.activitateUltimele7Zile.allSatisfy({ $0.experienta == 0 }) {
-                    Text("Experiența din completări va apărea aici.")
+                    Text("Character XP va apărea aici când atingi un prag.")
                         .font(TipografieHabitQuest.secundar)
                         .foregroundStyle(culori.textSecundar)
                 } else {
@@ -203,7 +250,7 @@ struct EcranStatisticiProgresie: View {
                         .foregroundStyle(culori.accentChihlimbar)
                     }
                     .frame(height: 130)
-                    .accessibilityLabel("Experiența obținută din completări în ultimele 7 zile")
+                    .accessibilityLabel("Character XP obținut din praguri în ultimele 7 zile")
                 }
             }
         }

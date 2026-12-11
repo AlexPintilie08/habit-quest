@@ -129,6 +129,7 @@ public enum GeneratorProfilDemo {
                     obiectiv: obicei.obiectiv,
                     unitate: obicei.unitate,
                     frecventa: obicei.frecventa,
+                    categorie: obicei.categorie,
                     rezultat: rezultat,
                     rezultatSaptamanal: rezultatSaptamanal
                 ))

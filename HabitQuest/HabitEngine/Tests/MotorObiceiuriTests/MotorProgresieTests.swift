@@ -64,7 +64,7 @@ final class MotorProgresieTests: XCTestCase {
         XCTAssertEqual(reincarcata.raport.completariIstorice, 0)
     }
 
-    func testRevendicareaMisiuniiAcordaImediatRecompensaDeNivel() throws {
+    func testRevendicareaMisiuniiNuAcordaCharacterXP() throws {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(secondsFromGMT: 0)!
         calendar.firstWeekday = 2
@@ -105,11 +105,12 @@ final class MotorProgresieTests: XCTestCase {
         )
 
         XCTAssertEqual(progresie.raport.nivel, 3)
-        XCTAssertFalse(progresie.tranzactii.contains { $0.id == "recompensa-nivel-recompensa-4" })
+        XCTAssertEqual(progresie.raport.experientaTotala, 350)
         XCTAssertTrue(progresie.revendicaMisiune("journey-25"))
 
-        XCTAssertEqual(progresie.raport.nivel, 4)
-        XCTAssertTrue(progresie.tranzactii.contains { $0.id == "recompensa-nivel-recompensa-4" })
+        XCTAssertEqual(progresie.raport.nivel, 3)
+        XCTAssertEqual(progresie.raport.experientaTotala, 350)
+        XCTAssertTrue(progresie.tranzactii.contains { $0.id == "recompensa-journey-25" })
         XCTAssertFalse(progresie.revendicaMisiune("journey-25"))
     }
 

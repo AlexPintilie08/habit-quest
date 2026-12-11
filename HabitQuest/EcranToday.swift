@@ -4,7 +4,6 @@ import SwiftUI
 struct EcranToday: View {
     let gestionar: GestionarObiceiuri
     let progresie: MotorProgresie
-    let personaj: Personaj
     let esteDemo: Bool
     let defaults: UserDefaults
 
@@ -19,12 +18,10 @@ struct EcranToday: View {
     init(
         gestionar: GestionarObiceiuri,
         progresie: MotorProgresie,
-        personaj: Personaj,
         profilLocal: ProfilLocalHabitQuest
     ) {
         self.gestionar = gestionar
         self.progresie = progresie
-        self.personaj = personaj
         esteDemo = profilLocal.esteDemo
         defaults = profilLocal.defaults
     }
@@ -58,10 +55,6 @@ struct EcranToday: View {
                     .foregroundStyle(culori.textSecundar)
                     .padding(.horizontal, SpatiiHabitQuest.margineEcran)
                     .padding(.top, SpatiiHabitQuest.compact)
-                    .padding(.bottom, SpatiiHabitQuest.normal)
-
-                CardAventurierProgresie(nume: personaj.nume, raport: progresie.raport)
-                    .padding(.horizontal, SpatiiHabitQuest.margineEcran)
                     .padding(.bottom, SpatiiHabitQuest.normal)
 
                 CalendarSaptamanal(
@@ -213,15 +206,19 @@ struct EcranToday: View {
             esteCompletat: esteCompletat,
             actiuneCompletare: { gestioneazaCompletarea(obicei, esteCompletat: esteCompletat) },
             rezultatZi: rezultatZi,
+            progres: progresie.progresExperientaObiceiuri.first { $0.obiceiID == obicei.id },
             actiuneRezultat: { gestioneazaRezultatul($0, pentru: obicei) }
         )
     }
 
     private func gestioneazaRezultatul(_ rezultat: RezultatObiceiZi, pentru obicei: Obicei) {
+        let nivelAnterior = progresie.raport.nivel
         guard gestionar.marcheazaRezultat(rezultat, pentru: obicei.id) else {
             eroareAfisata = gestionar.mesajEroare ?? "Rezultatul zilei nu a putut fi salvat."
             return
         }
+        progresie.reconciliaza(cu: gestionar.stare)
+        actualizeazaNivel(deLa: nivelAnterior)
         FeedbackHabitQuest.reda(rezultat == .abatere ? .selectie : .succes, activ: vibratiiActive)
     }
 

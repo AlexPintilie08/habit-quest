@@ -50,7 +50,6 @@ struct EcranAcasa: View {
                 EcranToday(
                     gestionar: gestionarObiceiuri,
                     progresie: motorProgresie,
-                    personaj: personaj,
                     profilLocal: profilLocal
                 )
             }

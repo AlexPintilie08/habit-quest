@@ -7,6 +7,7 @@ struct RandObiceiAzi: View {
     let esteCompletat: Bool
     let actiuneCompletare: () -> Void
     let rezultatZi: RezultatObiceiZi
+    let progres: ProgresExperientaObicei?
     let actiuneRezultat: (RezultatObiceiZi) -> Void
 
     @Environment(\.culoriHabitQuest) private var culori
@@ -51,6 +52,10 @@ struct RandObiceiAzi: View {
                             Text("Progres săptămânal: \(gestionar.progresSaptamanal(pentru: obicei))/\(sesiuniTinta)")
                                 .font(TipografieHabitQuest.detaliu)
                                 .foregroundStyle(culori.textSecundar)
+                        }
+
+                        if let progres {
+                            progresObicei(progres)
                         }
                     }
                     .frame(maxWidth: .infinity, minHeight: SpatiiHabitQuest.zonaInteractivaMinima, alignment: .leading)
@@ -128,6 +133,35 @@ struct RandObiceiAzi: View {
         case .evitat: culori.progres
         case .abatere: culori.avertisment
         default: culori.textSecundar
+        }
+    }
+
+    @ViewBuilder
+    private func progresObicei(_ progres: ProgresExperientaObicei) -> some View {
+        VStack(alignment: .leading, spacing: SpatiiHabitQuest.mic) {
+            HStack {
+                Text("Nivel \(progres.nivel) · \(progres.experientaHabit) XP")
+                Spacer(minLength: SpatiiHabitQuest.mic)
+                if let pragUrmator = progres.pragUrmator {
+                    Text("\(progres.perioadeReusite)/\(pragUrmator)")
+                        .monospacedDigit()
+                } else {
+                    Text("Maxim")
+                }
+            }
+            .font(TipografieHabitQuest.detaliu.monospacedDigit())
+            .foregroundStyle(culori.textSecundar)
+
+            if progres.pragUrmator != nil {
+                ProgressView(value: progres.progresUrmator)
+                    .tint(culori.actiune)
+                    .animation(
+                        animatiiActive && !reduceMiscarea ? MiscareHabitQuest.scurta : nil,
+                        value: progres.perioadeReusite
+                    )
+                    .accessibilityLabel("Progres spre nivelul următor pentru \(obicei.nume)")
+                    .accessibilityValue("\(progres.perioadeReusite) din \(progres.pragUrmator ?? 0) perioade reușite")
+            }
         }
     }
 }
