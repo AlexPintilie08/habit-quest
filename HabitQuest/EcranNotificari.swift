@@ -7,26 +7,32 @@ struct EcranNotificari: View {
     @Environment(\.culoriHabitQuest) private var culori
     @Environment(\.openURL) private var deschideURL
     @Environment(\.scenePhase) private var fazaScenei
-    private let memento = MementoZilnic.comun
+    @AppStorage("mementoZilnicActiv") private var mementoActiv = false
+    @AppStorage("mementoZilnicMinute") private var mementoMinute = 20 * 60
+    @State private var memento: MementoZilnic
+
+    init(defaults: UserDefaults = .standard) {
+        _mementoActiv = AppStorage(wrappedValue: false, "mementoZilnicActiv", store: defaults)
+        _mementoMinute = AppStorage(wrappedValue: 20 * 60, "mementoZilnicMinute", store: defaults)
+        _memento = State(initialValue: MementoZilnic(defaults: defaults))
+    }
 
     var body: some View {
         Form {
             Section {
-                Toggle("Memento zilnic", isOn: Binding(
-                    get: { memento.esteActiv },
-                    set: { activ in Task { await memento.seteazaActiv(activ) } }
-                ))
-                .disabled(memento.proceseaza)
+                Toggle("Memento zilnic", isOn: $mementoActiv)
+                    .disabled(memento.proceseaza)
+                    .onChange(of: mementoActiv) { _, _ in actualizeazaProgramarea(solicitaPermisiune: true) }
 
                 DatePicker("Ora mementoului", selection: Binding(
                     get: { dataPentruOra },
                     set: { data in
                         let ora = Calendar.current.dateComponents([.hour, .minute], from: data)
-                        let minute = (ora.hour ?? 0) * 60 + (ora.minute ?? 0)
-                        Task { await memento.schimbaOra(minute) }
+                        mementoMinute = (ora.hour ?? 0) * 60 + (ora.minute ?? 0)
                     }
                 ), displayedComponents: .hourAndMinute)
                 .disabled(memento.proceseaza)
+                .onChange(of: mementoMinute) { _, _ in actualizeazaProgramarea() }
             } header: {
                 Text("Memento")
             } footer: {
@@ -62,34 +68,31 @@ struct EcranNotificari: View {
 
     private var dataPentruOra: Date {
         Calendar.current.date(
-            bySettingHour: memento.minute / 60,
-            minute: memento.minute % 60,
+            bySettingHour: mementoMinute / 60,
+            minute: mementoMinute % 60,
             second: 0,
             of: .now
         ) ?? .now
+    }
+
+    private func actualizeazaProgramarea(solicitaPermisiune: Bool = false) {
+        Task { await memento.sincronizeaza(solicitaPermisiune: solicitaPermisiune) }
     }
 }
 
 @MainActor
 @Observable
-private final class MementoZilnic {
-    static let comun = MementoZilnic()
-
+final class MementoZilnic {
     private let centru = UNUserNotificationCenter.current()
-    private let preferinte = UserDefaults.standard
+    private let defaults: UserDefaults
     private let identificator = "habitquest.memento.zilnic"
 
-    private(set) var esteActiv: Bool
-    private(set) var minute: Int
     private(set) var autorizare: UNAuthorizationStatus?
     private(set) var proceseaza = false
     var mesajEroare: String?
 
-    private init() {
-        let preferinte = UserDefaults.standard
-        esteActiv = preferinte.bool(forKey: "mementoZilnicActiv")
-        let minuteSalvate = preferinte.object(forKey: "mementoZilnicMinute") as? Int ?? 20 * 60
-        minute = min(max(minuteSalvate, 0), 23 * 60 + 59)
+    init(defaults: UserDefaults) {
+        self.defaults = defaults
     }
 
     var starePermisiune: String {
@@ -105,7 +108,7 @@ private final class MementoZilnic {
         autorizare == .authorized || autorizare == .provisional || autorizare == .ephemeral
     }
 
-    func sincronizeaza() async {
+    func sincronizeaza(solicitaPermisiune: Bool = false) async {
         guard !proceseaza else { return }
         proceseaza = true
         defer { proceseaza = false }
@@ -114,65 +117,37 @@ private final class MementoZilnic {
         guard !Task.isCancelled else { return }
         autorizare = setari.authorizationStatus
 
-        guard esteActiv else { return }
-        guard arePermisiune else {
-            dezactiveaza()
+        if defaults.bool(forKey: "mementoZilnicActiv"), solicitaPermisiune, autorizare == .notDetermined {
+            do {
+                _ = try await centru.requestAuthorization(options: [.alert, .sound])
+                autorizare = await centru.notificationSettings().authorizationStatus
+            } catch {
+                mesajEroare = "Verifică permisiunea pentru notificări și încearcă din nou."
+                return
+            }
+        }
+
+        guard defaults.bool(forKey: "mementoZilnicActiv"), arePermisiune else {
+            centru.removePendingNotificationRequests(withIdentifiers: [identificator])
             return
         }
 
-        let cereri = await centru.pendingNotificationRequests()
-        guard !Task.isCancelled, !cereri.contains(where: { $0.identifier == identificator }) else { return }
-
         do {
-            try await programeaza(la: minute)
+            let minuteSalvate = defaults.object(forKey: "mementoZilnicMinute") as? Int ?? 20 * 60
+            try await programeaza(la: min(max(minuteSalvate, 0), 23 * 60 + 59))
+            mesajEroare = nil
         } catch {
-            dezactiveaza()
             mesajEroare = "Încearcă să activezi mementoul din nou."
         }
     }
 
-    func seteazaActiv(_ activ: Bool) async {
-        guard !proceseaza, activ != esteActiv else { return }
-        if !activ {
-            dezactiveaza()
-            return
-        }
-
-        proceseaza = true
-        defer { proceseaza = false }
-
-        do {
-            let setari = await centru.notificationSettings()
-            autorizare = setari.authorizationStatus
-            if autorizare == .notDetermined {
-                _ = try await centru.requestAuthorization(options: [.alert, .sound])
-                let setariActuale = await centru.notificationSettings()
-                autorizare = setariActuale.authorizationStatus
-            }
-            guard arePermisiune else { return }
-
-            try await programeaza(la: minute)
-            preferinte.set(true, forKey: "mementoZilnicActiv")
-            esteActiv = true
-        } catch {
-            mesajEroare = "Verifică permisiunea pentru notificări și încearcă din nou."
-        }
+    static func sincronizeazaConfiguratiaCloud(defaults: UserDefaults) async {
+        await MementoZilnic(defaults: defaults).sincronizeaza()
     }
 
-    func schimbaOra(_ valoare: Int) async {
-        guard !proceseaza, valoare != minute else { return }
-        proceseaza = true
-        defer { proceseaza = false }
-
-        do {
-            if esteActiv {
-                try await programeaza(la: valoare)
-            }
-            preferinte.set(valoare, forKey: "mementoZilnicMinute")
-            minute = valoare
-        } catch {
-            mesajEroare = "Ora mementoului a rămas neschimbată. Încearcă din nou."
-        }
+    static func eliminaProgramareaLocala() async {
+        UNUserNotificationCenter.current()
+            .removePendingNotificationRequests(withIdentifiers: ["habitquest.memento.zilnic"])
     }
 
     private func programeaza(la minute: Int) async throws {
@@ -188,11 +163,5 @@ private final class MementoZilnic {
             content: continut,
             trigger: declansator
         ))
-    }
-
-    private func dezactiveaza() {
-        centru.removePendingNotificationRequests(withIdentifiers: [identificator])
-        preferinte.set(false, forKey: "mementoZilnicActiv")
-        esteActiv = false
     }
 }

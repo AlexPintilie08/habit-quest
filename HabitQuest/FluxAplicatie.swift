@@ -1,19 +1,31 @@
 import SwiftUI
 
 struct FluxAplicatie: View {
-    @AppStorage(ModAspect.cheie) private var modAspect = ModAspect.sistem
     @AppStorage("introducereFinalizata") private var introducereFinalizata = false
     @State private var autentificare = GestionarAutentificare()
     @State private var esteDemo = false
 
     var body: some View {
+        let profilLocal = profilLocal
+        let defaults = profilLocal?.defaults ?? .standard
+
         ContinutAplicatie(
             autentificare: autentificare,
             esteDemo: $esteDemo,
-            introducereFinalizata: $introducereFinalizata
+            introducereFinalizata: $introducereFinalizata,
+            profilLocal: profilLocal,
+            defaults: defaults
         )
-            .preferredColorScheme(modAspect.schemaCulori)
+            .id(profilLocal?.id ?? "sesiune")
+            .defaultAppStorage(defaults)
             .onOpenURL { autentificare.gestioneazaLinkul($0) }
+    }
+
+    private var profilLocal: ProfilLocalHabitQuest? {
+        if let utilizatorID = autentificare.sesiune?.user.id {
+            return .cont(utilizatorID)
+        }
+        return esteDemo ? .demo : nil
     }
 }
 
@@ -25,16 +37,36 @@ private struct ContinutAplicatie: View {
     @AppStorage("contrastCrescutActiv") private var contrastCrescutActiv = false
     @AppStorage(TemaCromatica.cheie) private var tema = TemaCromatica.cloud
     @AppStorage(AccentCromatic.cheie) private var accent = AccentCromatic.automat
+    @AppStorage(ModAspect.cheie) private var modAspect = ModAspect.sistem
 
     let autentificare: GestionarAutentificare
     @Binding var esteDemo: Bool
     @Binding var introducereFinalizata: Bool
+    let profilLocal: ProfilLocalHabitQuest?
+
+    init(
+        autentificare: GestionarAutentificare,
+        esteDemo: Binding<Bool>,
+        introducereFinalizata: Binding<Bool>,
+        profilLocal: ProfilLocalHabitQuest?,
+        defaults: UserDefaults
+    ) {
+        self.autentificare = autentificare
+        _esteDemo = esteDemo
+        _introducereFinalizata = introducereFinalizata
+        self.profilLocal = profilLocal
+        _textMaritActiv = AppStorage(wrappedValue: false, "textMaritActiv", store: .standard)
+        _contrastCrescutActiv = AppStorage(wrappedValue: false, "contrastCrescutActiv", store: .standard)
+        _tema = AppStorage(wrappedValue: .cloud, TemaCromatica.cheie, store: defaults)
+        _accent = AppStorage(wrappedValue: .automat, AccentCromatic.cheie, store: defaults)
+        _modAspect = AppStorage(wrappedValue: .sistem, ModAspect.cheie, store: defaults)
+    }
 
     var body: some View {
         let culori = CuloriHabitQuest(
             tema: tema,
             accent: accent,
-            intunecat: schemaCulori == .dark,
+            intunecat: modAspect == .dark || (modAspect == .sistem && schemaCulori == .dark),
             contrastCrescut: contrastCrescutActiv || contrast == .increased
         )
 
@@ -64,14 +96,8 @@ private struct ContinutAplicatie: View {
         }
         .environment(\.culoriHabitQuest, culori)
         .dynamicTypeSize(textMaritActiv ? max(marimeText, .xxLarge) : marimeText)
+        .preferredColorScheme(modAspect.schemaCulori)
         .tint(culori.actiune)
         .background(culori.fundalPrincipal.ignoresSafeArea())
-    }
-
-    private var profilLocal: ProfilLocalHabitQuest? {
-        if let utilizatorID = autentificare.sesiune?.user.id {
-            return .cont(utilizatorID)
-        }
-        return esteDemo ? .demo : nil
     }
 }

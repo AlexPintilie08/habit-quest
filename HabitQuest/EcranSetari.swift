@@ -71,7 +71,7 @@ struct EcranSetari: View {
                         Label("Sunet, vibrații și animații", systemImage: "waveform")
                     }
                     NavigationLink {
-                        EcranNotificari()
+                        EcranNotificari(defaults: defaults)
                     } label: {
                         Label("Notificări", systemImage: "bell")
                     }

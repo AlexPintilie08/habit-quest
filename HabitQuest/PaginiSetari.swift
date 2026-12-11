@@ -134,8 +134,8 @@ struct EcranAccesibilitate: View {
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverActiv
     @Environment(\.accessibilityReduceMotion) private var reduceMiscarea
     @Environment(\.colorSchemeContrast) private var contrastSistem
-    @AppStorage("textMaritActiv") private var textMaritActiv = false
-    @AppStorage("contrastCrescutActiv") private var contrastCrescutActiv = false
+    @AppStorage("textMaritActiv", store: .standard) private var textMaritActiv = false
+    @AppStorage("contrastCrescutActiv", store: .standard) private var contrastCrescutActiv = false
 
     var body: some View {
         PaginaSetari("Accesibilitate") {

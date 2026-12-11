@@ -62,6 +62,9 @@ final class SincronizareSupabase {
     @ObservationIgnored private var retryID = UUID()
     @ObservationIgnored private var numarIncercari = 0
     @ObservationIgnored private var realtimeTrebuieRepornit = false
+    @ObservationIgnored private var observatorPreferinte: NSObjectProtocol?
+    @ObservationIgnored private var preferinteObservate: PreferinteProfil?
+    @ObservationIgnored private var aplicaPreferinteDinCloud = false
 
     init?(profil: ProfilLocalHabitQuest, gestionar: GestionarObiceiuri, client: SupabaseClient? = ConfiguratieSupabase.client) {
         guard !profil.esteDemo,
@@ -74,6 +77,8 @@ final class SincronizareSupabase {
         self.utilizatorID = utilizatorID
         self.gestionar = gestionar
         jurnal = JurnalSincronizare.incarca(din: profil.defaults)
+        preferinteObservate = PreferinteProfil(defaults: profil.defaults)
+        ascultaPreferinteleLocale()
         actualizeazaStareaDinJurnal()
     }
 
@@ -83,6 +88,7 @@ final class SincronizareSupabase {
 
     func porneste() {
         aplicatiaEsteActiva = true
+        ascultaPreferinteleLocale()
         programeazaSincronizarea()
         Task { await pornesteRealtime() }
     }
@@ -96,6 +102,10 @@ final class SincronizareSupabase {
         identificatorSarcinaSincronizare = nil
         sarciniRealtime.forEach { $0.cancel() }
         sarciniRealtime.removeAll()
+        if let observatorPreferinte {
+            NotificationCenter.default.removeObserver(observatorPreferinte)
+            self.observatorPreferinte = nil
+        }
         guard let canal else { return }
         self.canal = nil
         Task { await client.removeChannel(canal) }
@@ -125,7 +135,7 @@ final class SincronizareSupabase {
                 return
             }
             jurnal.stareConfirmata = StareObiceiuri()
-            jurnal.reviziile = cloud.reviziile
+            actualizeazaReviziile(cu: cloud.reviziile)
             jurnal.importLocalNecesara = false
             jurnal.conflicte.removeAll()
             salveazaJurnal()
@@ -142,9 +152,11 @@ final class SincronizareSupabase {
             let cloud = try await incarcaDateRemote()
             guard sesiuneaEsteValida else { return }
             aplica(cloud.stare)
+            await aplicaPreferinteRemote(cloud.preferinte, suprascrie: true)
             jurnal.stareConfirmata = normalizeaza(gestionar.stare)
-            jurnal.reviziile = cloud.reviziile
+            actualizeazaReviziile(cu: cloud.reviziile)
             jurnal.conflicte.removeAll()
+            jurnal.campuriPreferinteInAsteptare.removeAll()
             jurnal.importLocalNecesara = false
             jurnal.loturi.removeAll()
             salveazaJurnal()
@@ -161,7 +173,7 @@ final class SincronizareSupabase {
             let cloud = try await incarcaDateRemote()
             guard sesiuneaEsteValida else { return }
             jurnal.stareConfirmata = cloud.stare
-            jurnal.reviziile = cloud.reviziile
+            actualizeazaReviziile(cu: cloud.reviziile)
             jurnal.conflicte.removeAll()
             jurnal.importLocalNecesara = false
             salveazaJurnal()
@@ -225,12 +237,13 @@ final class SincronizareSupabase {
             let cloud = try await incarcaDateRemote()
             try Task.checkCancellation()
             guard sesiuneaEsteValida else { stare = .inactiva; return }
+            guard await sincronizeazaProfilSiPreferinte(cu: cloud) else { return }
             let local = normalizeaza(gestionar.stare)
 
             guard let confirmata = jurnal.stareConfirmata else {
                 if !cloud.areDateAplicatie && esteGoala(local) {
                     jurnal.stareConfirmata = cloud.stare
-                    jurnal.reviziile = cloud.reviziile
+                    actualizeazaReviziile(cu: cloud.reviziile)
                     jurnal.ultimaSincronizare = Date()
                     salveazaJurnal()
                     stare = .sincronizata(jurnal.ultimaSincronizare!)
@@ -238,14 +251,14 @@ final class SincronizareSupabase {
                 } else if esteGoala(local) && cloud.areDateAplicatie {
                     aplica(cloud.stare)
                     jurnal.stareConfirmata = normalizeaza(gestionar.stare)
-                    jurnal.reviziile = cloud.reviziile
+                    actualizeazaReviziile(cu: cloud.reviziile)
                     jurnal.ultimaSincronizare = Date()
                     salveazaJurnal()
                     stare = .sincronizata(jurnal.ultimaSincronizare!)
                     marcheazaConexiuneaReusita()
                 } else if !esteGoala(local) && !cloud.areDateAplicatie {
                     jurnal.importLocalNecesara = true
-                    jurnal.reviziile = cloud.reviziile
+                    actualizeazaReviziile(cu: cloud.reviziile)
                     salveazaJurnal()
                     stare = .importLocalNecesara
                 } else {
@@ -261,7 +274,7 @@ final class SincronizareSupabase {
             if gestionar.stare != rezultat.stare {
                 aplica(rezultat.stare)
             }
-            jurnal.reviziile = cloud.reviziile
+            actualizeazaReviziile(cu: cloud.reviziile)
             jurnal.conflicte = rezultat.conflicte
             numarConflicte = rezultat.conflicte.count
 
@@ -301,20 +314,38 @@ final class SincronizareSupabase {
                 try Task.checkCancellation()
                 guard sesiuneaEsteValida else { stare = .inactiva; return false }
                 let rezultat: RezultatLotSincronizare = try await client.rpc(
-                    "apply_habit_sync_batch",
-                    params: lot
+                    lot.functieRPC,
+                    params: ParametriLotSincronizare(lot)
                 ).execute().value
                 try Task.checkCancellation()
                 guard sesiuneaEsteValida else { stare = .inactiva; return false }
 
                 for aplicata in rezultat.aplicate {
                     jurnal.reviziile[cheieRevizie(tip: aplicata.tip, cheie: aplicata.cheie)] = aplicata.revizie
+                    if let operatie = lot.pOperations.first(where: {
+                        $0.tip == aplicata.tip && $0.cheie == aplicata.cheie
+                    }) {
+                        confirmaPreferintaSincronizata(operatie)
+                    }
                 }
-                jurnal.conflicte.formUnion(rezultat.conflicte.map {
+                let conflicteProfil = rezultat.conflicte.filter {
+                    $0.tip == "profile" || $0.tip == "preferences"
+                }
+                let conflicteHabit = rezultat.conflicte.filter {
+                    $0.tip != "profile" && $0.tip != "preferences"
+                }
+                jurnal.conflicte.formUnion(conflicteHabit.map {
                     cheieRevizie(tip: $0.tip, cheie: $0.cheie)
                 })
                 jurnal.loturi.removeFirst()
                 salveazaJurnal()
+
+                if !conflicteProfil.isEmpty {
+                    jurnal.loturi.removeAll()
+                    cereAltaSincronizare = true
+                    salveazaJurnal()
+                    return false
+                }
 
                 if !jurnal.conflicte.isEmpty {
                     numarConflicte = jurnal.conflicte.count
@@ -338,14 +369,159 @@ final class SincronizareSupabase {
         async let instantanee: [RandInstantaneuRemote] = incarcaPagini("daily_snapshots")
         async let intrari: [RandIntrareInstantaneuRemote] = incarcaPagini("daily_snapshot_entries")
         async let cladiri: [RandCladireRemote] = incarcaPagini("village_buildings")
+        async let profiluri: [RandProfilRemote] = incarcaPagini("profiles")
+        async let preferinte: [RandPreferinteRemote] = incarcaPagini("profile_preferences")
 
         return try await DateCloud(
             obiceiuri: obiceiuri,
             completari: completari,
             instantanee: instantanee,
             intrari: intrari,
-            cladiri: cladiri
+            cladiri: cladiri,
+            profiluri: profiluri,
+            preferinte: preferinte,
+            utilizatorID: utilizatorID
         )
+    }
+
+    private func sincronizeazaProfilSiPreferinte(cu cloud: DateCloud) async -> Bool {
+        await aplicaPreferinteRemote(cloud.preferinte)
+
+        let preferinteLocale = PreferinteProfil(defaults: profil.defaults)
+        for camp in jurnal.campuriPreferinteInAsteptare
+        where preferinteLocale.valoare(pentru: camp) == cloud.preferinte.valoare(pentru: camp) {
+            jurnal.campuriPreferinteInAsteptare.remove(camp)
+        }
+
+        var operatii: [OperatieSincronizare] = []
+        let cheieProfil = utilizatorID.uuidString.lowercased()
+        if jurnal.campuriPreferinteInAsteptare.contains(.numeProfil) {
+            let payload = ProfilSyncPayload(numeAfisat: preferinteLocale.numeProfil)
+            operatii.append(OperatieSincronizare(
+                tip: "profile",
+                cheie: cheieProfil,
+                revizieDeBaza: cloud.reviziile[cheieRevizie(tip: "profile", cheie: cheieProfil)] ?? 0,
+                date: .profil(payload)
+            ))
+        }
+
+        let campuriAspect = jurnal.campuriPreferinteInAsteptare.subtracting([.numeProfil])
+        if !campuriAspect.isEmpty {
+            let payload = preferinteLocale.patch(pentru: campuriAspect)
+            operatii.append(OperatieSincronizare(
+                tip: "preferences",
+                cheie: cheieProfil,
+                revizieDeBaza: cloud.reviziile[cheieRevizie(tip: "preferences", cheie: cheieProfil)] ?? 0,
+                date: .preferinte(payload)
+            ))
+        }
+
+        guard !operatii.isEmpty else {
+            actualizeazaReviziile(cu: cloud.reviziile)
+            salveazaJurnal()
+            return true
+        }
+
+        jurnal.loturi.append(contentsOf: imparteInLoturi(
+            operatii,
+            functieRPC: "apply_profile_sync_batch"
+        ))
+        salveazaJurnal()
+        return await trimiteLoturileSalvate()
+    }
+
+    private func aplicaPreferinteRemote(_ cloud: PreferinteProfil, suprascrie: Bool = false) async {
+        let locale = PreferinteProfil(defaults: profil.defaults)
+        var rezultat = locale
+        for camp in CampPreferintaProfil.allCases
+        where suprascrie || !jurnal.campuriPreferinteInAsteptare.contains(camp) {
+            rezultat.copiaza(camp, din: cloud)
+        }
+
+        let mementoSASchimbat = locale.mementoActiv != rezultat.mementoActiv
+            || locale.mementoMinute != rezultat.mementoMinute
+        aplicaPreferinteDinCloud = true
+        defer { aplicaPreferinteDinCloud = false }
+        preferinteObservate = rezultat
+        rezultat.salveaza(in: profil.defaults)
+        preferinteObservate = PreferinteProfil(defaults: profil.defaults)
+
+        for camp in jurnal.campuriPreferinteInAsteptare
+        where rezultat.valoare(pentru: camp) == cloud.valoare(pentru: camp) {
+            jurnal.campuriPreferinteInAsteptare.remove(camp)
+        }
+        salveazaJurnal()
+
+        if mementoSASchimbat {
+            await MementoZilnic.sincronizeazaConfiguratiaCloud(defaults: profil.defaults)
+        }
+    }
+
+    private func confirmaPreferintaSincronizata(_ operatie: OperatieSincronizare) {
+        let preferinteLocale = PreferinteProfil(defaults: profil.defaults)
+        switch operatie.date {
+        case let .profil(payload):
+            if preferinteLocale.numeProfil == payload.numeAfisat {
+                jurnal.campuriPreferinteInAsteptare.remove(.numeProfil)
+            }
+        case let .preferinte(payload):
+            let valori: [(CampPreferintaProfil, ValoarePreferintaProfil?)] = [
+                (.tema, payload.tema.map(ValoarePreferintaProfil.text)),
+                (.modAspect, payload.modAspect.map(ValoarePreferintaProfil.text)),
+                (.accent, payload.accent.map(ValoarePreferintaProfil.text)),
+                (.sunete, payload.sunete.map(ValoarePreferintaProfil.flag)),
+                (.haptice, payload.haptice.map(ValoarePreferintaProfil.flag)),
+                (.animatii, payload.animatii.map(ValoarePreferintaProfil.flag)),
+                (.mementoActiv, payload.mementoActiv.map(ValoarePreferintaProfil.flag)),
+                (.mementoMinute, payload.mementoMinute.map(ValoarePreferintaProfil.numar))
+            ]
+            for (camp, valoare) in valori where valoare == preferinteLocale.valoare(pentru: camp) {
+                jurnal.campuriPreferinteInAsteptare.remove(camp)
+            }
+        default:
+            break
+        }
+        preferinteObservate = preferinteLocale
+    }
+
+    private func ascultaPreferinteleLocale() {
+        guard observatorPreferinte == nil else { return }
+        observatorPreferinte = NotificationCenter.default.addObserver(
+            forName: UserDefaults.didChangeNotification,
+            object: profil.defaults,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.observaSchimbareaPreferintelorLocale()
+            }
+        }
+    }
+
+    private func observaSchimbareaPreferintelorLocale() {
+        let noi = PreferinteProfil(defaults: profil.defaults)
+        if aplicaPreferinteDinCloud {
+            preferinteObservate = noi
+            return
+        }
+        guard let anterioare = preferinteObservate else {
+            preferinteObservate = noi
+            return
+        }
+
+        for camp in CampPreferintaProfil.allCases
+        where anterioare.valoare(pentru: camp) != noi.valoare(pentru: camp) {
+            jurnal.campuriPreferinteInAsteptare.insert(camp)
+        }
+        preferinteObservate = noi
+        guard !jurnal.campuriPreferinteInAsteptare.isEmpty else { return }
+        salveazaJurnal()
+        programeazaSincronizarea()
+    }
+
+    private func actualizeazaReviziile(cu noi: [String: Int64]) {
+        for (cheie, revizie) in noi {
+            jurnal.reviziile[cheie] = max(jurnal.reviziile[cheie] ?? 0, revizie)
+        }
     }
 
     private func incarcaPagini<T: Decodable>(_ tabel: String) async throws -> [T] {
@@ -372,7 +548,7 @@ final class SincronizareSupabase {
     private func pornesteRealtime() async {
         guard sesiuneaEsteValida, canal == nil else { return }
         let canalNou = client.channel("habit-sync-\(utilizatorID.uuidString)")
-        let tabele = ["habits", "habit_completions", "daily_snapshots", "daily_snapshot_entries", "village_buildings"]
+        let tabele = ["profiles", "profile_preferences", "habits", "habit_completions", "daily_snapshots", "daily_snapshot_entries", "village_buildings"]
         let fluxuri = tabele.map { tabel in
             canalNou.postgresChange(
                 AnyAction.self,
@@ -475,7 +651,7 @@ final class SincronizareSupabase {
         numarConflicte = jurnal.conflicte.count
         if !jurnal.conflicte.isEmpty { stare = .conflict }
         else if jurnal.importLocalNecesara { stare = .importLocalNecesara }
-        else if !jurnal.loturi.isEmpty { stare = .inAsteptare }
+        else if !jurnal.loturi.isEmpty || !jurnal.campuriPreferinteInAsteptare.isEmpty { stare = .inAsteptare }
         else if let data = jurnal.ultimaSincronizare { stare = .sincronizata(data) }
     }
 
@@ -499,6 +675,139 @@ final class SincronizareSupabase {
     }
 }
 
+private enum CampPreferintaProfil: String, CaseIterable {
+    case numeProfil = "numeProfilLocal"
+    case tema = "temaCromatica"
+    case modAspect = "temaAplicatie"
+    case accent = "accentCromatic"
+    case sunete = "efecteSonoreActive"
+    case haptice = "vibratiiActive"
+    case animatii = "animatiiActive"
+    case mementoActiv = "mementoZilnicActiv"
+    case mementoMinute = "mementoZilnicMinute"
+}
+
+private enum ValoarePreferintaProfil: Equatable {
+    case text(String)
+    case flag(Bool)
+    case numar(Int)
+}
+
+private struct PreferinteProfil: Equatable {
+    var numeProfil: String
+    var tema: TemaCromatica
+    var modAspect: ModAspect
+    var accent: AccentCromatic
+    var sunete: Bool
+    var haptice: Bool
+    var animatii: Bool
+    var mementoActiv: Bool
+    var mementoMinute: Int
+
+    init(defaults: UserDefaults) {
+        numeProfil = defaults.string(forKey: "numeProfilLocal") ?? ""
+        tema = defaults.string(forKey: TemaCromatica.cheie).flatMap(TemaCromatica.init(rawValue:)) ?? .cloud
+        modAspect = defaults.string(forKey: ModAspect.cheie).flatMap(ModAspect.init(rawValue:)) ?? .sistem
+        accent = defaults.string(forKey: AccentCromatic.cheie).flatMap(AccentCromatic.init(rawValue:)) ?? .automat
+        sunete = defaults.object(forKey: "efecteSonoreActive") as? Bool ?? true
+        haptice = defaults.object(forKey: "vibratiiActive") as? Bool ?? true
+        animatii = defaults.object(forKey: "animatiiActive") as? Bool ?? true
+        mementoActiv = defaults.object(forKey: "mementoZilnicActiv") as? Bool ?? false
+        let minute = defaults.object(forKey: "mementoZilnicMinute") as? Int ?? 20 * 60
+        mementoMinute = min(max(minute, 0), 23 * 60 + 59)
+    }
+
+    init(nume: String, preferinte: RandPreferinteRemote?) throws {
+        numeProfil = nume
+        guard let tema = TemaCromatica(rawValue: preferinte?.tema ?? "cloud"),
+              let modAspect = Self.modAspectDinCloud(preferinte?.modAspect ?? "system"),
+              let accent = AccentCromatic(rawValue: preferinte?.accent ?? "automat")
+        else { throw EroareConversieSincronizare.dateInvalide }
+        self.tema = tema
+        self.modAspect = modAspect
+        self.accent = accent
+        sunete = preferinte?.sunete ?? true
+        haptice = preferinte?.haptice ?? true
+        animatii = preferinte?.animatii ?? true
+        mementoActiv = preferinte?.mementoActiv ?? false
+        let minute = preferinte?.mementoMinute ?? 20 * 60
+        guard (0...23 * 60 + 59).contains(minute) else {
+            throw EroareConversieSincronizare.dateInvalide
+        }
+        mementoMinute = minute
+    }
+
+    func valoare(pentru camp: CampPreferintaProfil) -> ValoarePreferintaProfil {
+        switch camp {
+        case .numeProfil: .text(numeProfil)
+        case .tema: .text(tema.rawValue)
+        case .modAspect: .text(modAspect.rawValue)
+        case .accent: .text(accent.rawValue)
+        case .sunete: .flag(sunete)
+        case .haptice: .flag(haptice)
+        case .animatii: .flag(animatii)
+        case .mementoActiv: .flag(mementoActiv)
+        case .mementoMinute: .numar(mementoMinute)
+        }
+    }
+
+    mutating func copiaza(_ camp: CampPreferintaProfil, din sursa: PreferinteProfil) {
+        switch camp {
+        case .numeProfil: numeProfil = sursa.numeProfil
+        case .tema: tema = sursa.tema
+        case .modAspect: modAspect = sursa.modAspect
+        case .accent: accent = sursa.accent
+        case .sunete: sunete = sursa.sunete
+        case .haptice: haptice = sursa.haptice
+        case .animatii: animatii = sursa.animatii
+        case .mementoActiv: mementoActiv = sursa.mementoActiv
+        case .mementoMinute: mementoMinute = sursa.mementoMinute
+        }
+    }
+
+    func salveaza(in defaults: UserDefaults) {
+        defaults.set(numeProfil, forKey: CampPreferintaProfil.numeProfil.rawValue)
+        defaults.set(tema.rawValue, forKey: CampPreferintaProfil.tema.rawValue)
+        defaults.set(modAspect.rawValue, forKey: CampPreferintaProfil.modAspect.rawValue)
+        defaults.set(accent.rawValue, forKey: CampPreferintaProfil.accent.rawValue)
+        defaults.set(sunete, forKey: CampPreferintaProfil.sunete.rawValue)
+        defaults.set(haptice, forKey: CampPreferintaProfil.haptice.rawValue)
+        defaults.set(animatii, forKey: CampPreferintaProfil.animatii.rawValue)
+        defaults.set(mementoActiv, forKey: CampPreferintaProfil.mementoActiv.rawValue)
+        defaults.set(mementoMinute, forKey: CampPreferintaProfil.mementoMinute.rawValue)
+    }
+
+    func patch(pentru campuri: Set<CampPreferintaProfil>) -> PreferinteSyncPatch {
+        PreferinteSyncPatch(
+            tema: campuri.contains(.tema) ? tema.rawValue : nil,
+            modAspect: campuri.contains(.modAspect) ? Self.modAspectPentruCloud(modAspect) : nil,
+            accent: campuri.contains(.accent) ? accent.rawValue : nil,
+            sunete: campuri.contains(.sunete) ? sunete : nil,
+            haptice: campuri.contains(.haptice) ? haptice : nil,
+            animatii: campuri.contains(.animatii) ? animatii : nil,
+            mementoActiv: campuri.contains(.mementoActiv) ? mementoActiv : nil,
+            mementoMinute: campuri.contains(.mementoMinute) ? mementoMinute : nil
+        )
+    }
+
+    private static func modAspectDinCloud(_ valoare: String) -> ModAspect? {
+        switch valoare {
+        case "system": .sistem
+        case "light": .light
+        case "dark": .dark
+        default: nil
+        }
+    }
+
+    private static func modAspectPentruCloud(_ valoare: ModAspect) -> String {
+        switch valoare {
+        case .sistem: "system"
+        case .light: "light"
+        case .dark: "dark"
+        }
+    }
+}
+
 private struct JurnalSincronizare: Codable {
     var stareConfirmata: StareObiceiuri?
     var reviziile: [String: Int64] = [:]
@@ -506,6 +815,12 @@ private struct JurnalSincronizare: Codable {
     var conflicte: Set<String> = []
     var importLocalNecesara = false
     var ultimaSincronizare: Date?
+    private var campuriPreferinteAsteptare: Set<String>?
+
+    var campuriPreferinteInAsteptare: Set<CampPreferintaProfil> {
+        get { Set((campuriPreferinteAsteptare ?? []).compactMap(CampPreferintaProfil.init(rawValue:))) }
+        set { campuriPreferinteAsteptare = Set(newValue.map(\.rawValue)) }
+    }
 
     private static let cheie = "habitquest.sync.journal.v1"
 
@@ -524,10 +839,35 @@ private struct JurnalSincronizare: Codable {
 private struct LotSincronizare: Codable {
     let pOperationID: UUID
     let pOperations: [OperatieSincronizare]
+    private var functieSalvata: String?
+
+    var functieRPC: String { functieSalvata ?? "apply_habit_sync_batch" }
 
     enum CodingKeys: String, CodingKey {
         case pOperationID = "p_operation_id"
         case pOperations = "p_operations"
+        case functieSalvata = "sync_function"
+    }
+
+    init(pOperationID: UUID, pOperations: [OperatieSincronizare], functieRPC: String = "apply_habit_sync_batch") {
+        self.pOperationID = pOperationID
+        self.pOperations = pOperations
+        functieSalvata = functieRPC == "apply_habit_sync_batch" ? nil : functieRPC
+    }
+}
+
+private struct ParametriLotSincronizare: Encodable {
+    let pOperationID: UUID
+    let pOperations: [OperatieSincronizare]
+
+    enum CodingKeys: String, CodingKey {
+        case pOperationID = "p_operation_id"
+        case pOperations = "p_operations"
+    }
+
+    init(_ lot: LotSincronizare) {
+        pOperationID = lot.pOperationID
+        pOperations = lot.pOperations
     }
 }
 
@@ -563,6 +903,8 @@ private struct OperatieSincronizare: Codable {
         case "completion": date = .completare(try CompletareSyncPayload(from: dataContainer))
         case "snapshot": date = .instantaneu(try InstantaneuSyncPayload(from: dataContainer))
         case "building": date = .cladire(try CladireSyncPayload(from: dataContainer))
+        case "profile": date = .profil(try ProfilSyncPayload(from: dataContainer))
+        case "preferences": date = .preferinte(try PreferinteSyncPatch(from: dataContainer))
         default: throw DecodingError.dataCorruptedError(forKey: .tip, in: container, debugDescription: "Tip de operație necunoscut.")
         }
     }
@@ -580,6 +922,8 @@ private enum PayloadSincronizare: Encodable {
     case completare(CompletareSyncPayload)
     case instantaneu(InstantaneuSyncPayload)
     case cladire(CladireSyncPayload)
+    case profil(ProfilSyncPayload)
+    case preferinte(PreferinteSyncPatch)
 
     func encode(to encoder: Encoder) throws {
         switch self {
@@ -587,6 +931,8 @@ private enum PayloadSincronizare: Encodable {
         case let .completare(valoare): try valoare.encode(to: encoder)
         case let .instantaneu(valoare): try valoare.encode(to: encoder)
         case let .cladire(valoare): try valoare.encode(to: encoder)
+        case let .profil(valoare): try valoare.encode(to: encoder)
+        case let .preferinte(valoare): try valoare.encode(to: encoder)
         }
     }
 }
@@ -663,6 +1009,29 @@ private struct CladireSyncPayload: Codable {
 
     enum CodingKeys: String, CodingKey {
         case obiceiID = "habit_id", tip = "building_type", x = "position_x", y = "position_y"
+    }
+}
+
+private struct ProfilSyncPayload: Codable {
+    let numeAfisat: String
+    enum CodingKeys: String, CodingKey { case numeAfisat = "display_name" }
+}
+
+private struct PreferinteSyncPatch: Codable {
+    let tema: String?
+    let modAspect: String?
+    let accent: String?
+    let sunete: Bool?
+    let haptice: Bool?
+    let animatii: Bool?
+    let mementoActiv: Bool?
+    let mementoMinute: Int?
+
+    enum CodingKeys: String, CodingKey {
+        case tema = "theme", modAspect = "appearance_mode", accent
+        case sunete = "sounds_enabled", haptice = "haptics_enabled"
+        case animatii = "animations_enabled", mementoActiv = "daily_reminder_enabled"
+        case mementoMinute = "daily_reminder_minute"
     }
 }
 
@@ -763,19 +1132,59 @@ private struct RandCladireRemote: Decodable {
     }
 }
 
+private struct RandProfilRemote: Decodable {
+    let numeAfisat: String?
+    let revizie: Int64
+    enum CodingKeys: String, CodingKey { case numeAfisat = "display_name", revizie = "revision" }
+}
+
+private struct RandPreferinteRemote: Decodable {
+    let tema: String
+    let modAspect: String
+    let accent: String
+    let sunete: Bool
+    let haptice: Bool
+    let animatii: Bool
+    let mementoActiv: Bool
+    let mementoMinute: Int
+    let revizie: Int64
+
+    enum CodingKeys: String, CodingKey {
+        case tema = "theme", modAspect = "appearance_mode", accent
+        case sunete = "sounds_enabled", haptice = "haptics_enabled"
+        case animatii = "animations_enabled", mementoActiv = "daily_reminder_enabled"
+        case mementoMinute = "daily_reminder_minute", revizie = "revision"
+    }
+}
+
 private struct DateCloud {
     let stare: StareObiceiuri
     let reviziile: [String: Int64]
     let areDateAplicatie: Bool
+    let preferinte: PreferinteProfil
 
     init(
         obiceiuri: [RandObiceiRemote],
         completari: [RandCompletareRemote],
         instantanee: [RandInstantaneuRemote],
         intrari: [RandIntrareInstantaneuRemote],
-        cladiri: [RandCladireRemote]
+        cladiri: [RandCladireRemote],
+        profiluri: [RandProfilRemote],
+        preferinte profilPreferinte: [RandPreferinteRemote],
+        utilizatorID: UUID
     ) throws {
         var revizii: [String: Int64] = [:]
+        let cheieProfil = utilizatorID.uuidString.lowercased()
+        if let profil = profiluri.first {
+            revizii[cheieRevizie(tip: "profile", cheie: cheieProfil)] = profil.revizie
+        }
+        if let rand = profilPreferinte.first {
+            revizii[cheieRevizie(tip: "preferences", cheie: cheieProfil)] = rand.revizie
+        }
+        preferinte = try PreferinteProfil(
+            nume: profiluri.first?.numeAfisat ?? "",
+            preferinte: profilPreferinte.first
+        )
         let modeleObiceiuri = try obiceiuri.compactMap { rand -> Obicei? in
             revizii[cheieRevizie(tip: "habit", cheie: rand.id.uuidString)] = rand.revizie
             guard rand.stersLa == nil else { return nil }
@@ -1124,9 +1533,16 @@ private func construiesteOperatii(
     return rezultat.sorted { ordineTip($0.tip) == ordineTip($1.tip) ? $0.cheie < $1.cheie : ordineTip($0.tip) < ordineTip($1.tip) }
 }
 
-private func imparteInLoturi(_ operatii: [OperatieSincronizare]) -> [LotSincronizare] {
+private func imparteInLoturi(
+    _ operatii: [OperatieSincronizare],
+    functieRPC: String = "apply_habit_sync_batch"
+) -> [LotSincronizare] {
     stride(from: 0, to: operatii.count, by: 450).map { inceput in
-        LotSincronizare(pOperationID: UUID(), pOperations: Array(operatii[inceput..<min(inceput + 450, operatii.count)]))
+        LotSincronizare(
+            pOperationID: UUID(),
+            pOperations: Array(operatii[inceput..<min(inceput + 450, operatii.count)]),
+            functieRPC: functieRPC
+        )
     }
 }
 

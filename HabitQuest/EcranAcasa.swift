@@ -126,6 +126,7 @@ struct EcranAcasa: View {
                 : culori.actiune
         )
         .background(culori.fundalPrincipal.ignoresSafeArea())
+        .defaultAppStorage(profilLocal.defaults)
         .onAppear {
             motorProgresie.reconciliaza(cu: gestionarObiceiuri.stare)
         }
@@ -134,10 +135,14 @@ struct EcranAcasa: View {
             sincronizare?.observaSchimbareaLocala(stare)
         }
         .onAppear {
-            sincronizare?.porneste()
+            Task {
+                await MementoZilnic(defaults: profilLocal.defaults).sincronizeaza()
+                sincronizare?.porneste()
+            }
         }
         .onDisappear {
             sincronizare?.opreste()
+            Task { await MementoZilnic.eliminaProgramareaLocala() }
         }
         .onChange(of: scena) { _, scenaNoua in
             if scenaNoua == .active {
