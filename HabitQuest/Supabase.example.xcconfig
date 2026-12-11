@@ -1,0 +1,6 @@
+// Copiază setările reale în Supabase.local.xcconfig, ignorat de Git.
+SUPABASE_SLASH = /
+SUPABASE_URL = https:$(SUPABASE_SLASH)$(SUPABASE_SLASH)your-project.supabase.co
+SUPABASE_PUBLISHABLE_KEY = sb_publishable_replace_me
+
+#include? "Supabase.local.xcconfig"

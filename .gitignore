@@ -7,3 +7,18 @@
 
 # Logs
 *.log
+
+# Xcode local state and build output
+**/xcuserdata/
+*.xcuserstate
+DerivedData/
+
+# Swift Package Manager local state and build output
+**/.build/
+**/.swiftpm/
+
+# Supabase local state and app credentials
+supabase/.branches/
+supabase/.temp/
+supabase/.env*
+HabitQuest/Supabase.local.xcconfig
