@@ -9,17 +9,21 @@ struct EcranSetari: View {
     let autentificare: GestionarAutentificare?
     let esteDemo: Bool
     let iesireDemo: () -> Void
+    let defaults: UserDefaults
 
     init(
         gestionar: GestionarObiceiuri,
         autentificare: GestionarAutentificare? = nil,
         esteDemo: Bool = false,
-        iesireDemo: @escaping () -> Void = {}
+        iesireDemo: @escaping () -> Void = {},
+        defaults: UserDefaults = .standard
     ) {
+        _numeProfil = AppStorage(wrappedValue: "", "numeProfilLocal", store: defaults)
         self.gestionar = gestionar
         self.autentificare = autentificare
         self.esteDemo = esteDemo
         self.iesireDemo = iesireDemo
+        self.defaults = defaults
     }
 
     var body: some View {
@@ -27,7 +31,7 @@ struct EcranSetari: View {
             List {
                 Section("Profil și cont") {
                     NavigationLink {
-                        EcranProfilLocal()
+                        EcranProfilLocal(defaults: defaults)
                     } label: {
                         Label(numeProfil.isEmpty ? "Profil local" : numeProfil, systemImage: "person.crop.circle")
                     }

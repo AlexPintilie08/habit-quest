@@ -4,16 +4,30 @@ import SwiftUI
 struct EcranToday: View {
     let gestionar: GestionarObiceiuri
     let progresie: MotorProgresie
+    let personaj: Personaj
+    let esteDemo: Bool
+    let defaults: UserDefaults
 
     @Environment(\.culoriHabitQuest) private var culori
     @Environment(\.accessibilityReduceMotion) private var reduceMiscarea
     @AppStorage("vibratiiActive") private var vibratiiActive = true
     @AppStorage("animatiiActive") private var animatiiActive = true
-    @AppStorage("numeErou") private var numeErou = "Aventurier"
-    @AppStorage(InitializatorProfilDemo.cheiePreferinta) private var profilDemoObiceiuriInitializate = false
     @State private var prezintaFormular = false
     @State private var eroareAfisata: String?
     @State private var nivelNouAtins: Int?
+
+    init(
+        gestionar: GestionarObiceiuri,
+        progresie: MotorProgresie,
+        personaj: Personaj,
+        profilLocal: ProfilLocalHabitQuest
+    ) {
+        self.gestionar = gestionar
+        self.progresie = progresie
+        self.personaj = personaj
+        esteDemo = profilLocal.esteDemo
+        defaults = profilLocal.defaults
+    }
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
@@ -46,7 +60,7 @@ struct EcranToday: View {
                     .padding(.top, SpatiiHabitQuest.compact)
                     .padding(.bottom, SpatiiHabitQuest.normal)
 
-                CardAventurierProgresie(nume: numeErou, raport: progresie.raport)
+                CardAventurierProgresie(nume: personaj.nume, raport: progresie.raport)
                     .padding(.horizontal, SpatiiHabitQuest.margineEcran)
                     .padding(.bottom, SpatiiHabitQuest.normal)
 
@@ -238,16 +252,17 @@ struct EcranToday: View {
     }
 
     private func initializeazaProfilulDemo() {
-        guard !profilDemoObiceiuriInitializate, gestionar.poateModificaDatele else { return }
+        let cheie = InitializatorProfilDemo.cheiePreferinta
+        guard esteDemo, !defaults.bool(forKey: cheie), gestionar.poateModificaDatele else { return }
 
         guard gestionar.stare.obiceiuri.isEmpty, gestionar.stare.completari.isEmpty else {
-            profilDemoObiceiuriInitializate = true
+            defaults.set(true, forKey: cheie)
             return
         }
 
         do {
             try gestionar.importaCopia(InitializatorProfilDemo.stareInitiala())
-            profilDemoObiceiuriInitializate = true
+            defaults.set(true, forKey: cheie)
         } catch {
             eroareAfisata = gestionar.mesajEroare ?? "Datele demonstrative nu au putut fi inițializate."
         }

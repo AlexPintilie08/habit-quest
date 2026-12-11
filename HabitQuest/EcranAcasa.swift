@@ -15,26 +15,41 @@ struct EcranAcasa: View {
     let autentificare: GestionarAutentificare?
     let esteDemo: Bool
     let iesireDemo: () -> Void
+    let profilLocal: ProfilLocalHabitQuest
 
     @State private var filaSelectata = FilaAcasa.today
-    @State private var gestionarObiceiuri = GestionarObiceiuri()
-    @State private var motorProgresie = MotorProgresie()
-    @State private var personaj = StocarePersonaj.incarca()
+    @State private var gestionarObiceiuri: GestionarObiceiuri
+    @State private var motorProgresie: MotorProgresie
+    @State private var personaj: Personaj
 
     init(
         autentificare: GestionarAutentificare? = nil,
         esteDemo: Bool = false,
-        iesireDemo: @escaping () -> Void = {}
+        iesireDemo: @escaping () -> Void = {},
+        profilLocal: ProfilLocalHabitQuest
     ) {
         self.autentificare = autentificare
         self.esteDemo = esteDemo
         self.iesireDemo = iesireDemo
+        self.profilLocal = profilLocal
+        _gestionarObiceiuri = State(
+            initialValue: GestionarObiceiuri(
+                depozit: StocareObiceiuriJSON(fisier: profilLocal.fisierObiceiuri)
+            )
+        )
+        _motorProgresie = State(initialValue: MotorProgresie(defaults: profilLocal.defaults))
+        _personaj = State(initialValue: StocarePersonaj.incarca(din: profilLocal.defaults))
     }
 
     var body: some View {
         TabView(selection: $filaSelectata) {
             NavigationStack {
-                EcranToday(gestionar: gestionarObiceiuri, progresie: motorProgresie)
+                EcranToday(
+                    gestionar: gestionarObiceiuri,
+                    progresie: motorProgresie,
+                    personaj: personaj,
+                    profilLocal: profilLocal
+                )
             }
             .tabItem {
                 Label("Azi", systemImage: "checklist")
@@ -72,7 +87,8 @@ struct EcranAcasa: View {
             EcranPersonaj(
                 esteActiv: filaSelectata == .character,
                 progresie: motorProgresie,
-                personaj: $personaj
+                personaj: $personaj,
+                defaults: profilLocal.defaults
             )
                 .tabItem {
                     Label(
@@ -88,7 +104,8 @@ struct EcranAcasa: View {
                 gestionar: gestionarObiceiuri,
                 autentificare: autentificare,
                 esteDemo: esteDemo,
-                iesireDemo: iesireDemo
+                iesireDemo: iesireDemo,
+                defaults: profilLocal.defaults
             )
                 .tabItem {
                     Label(

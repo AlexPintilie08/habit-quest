@@ -44,12 +44,14 @@ private struct ContinutAplicatie: View {
                     .tint(culori.actiune)
             } else if autentificare.necesitaParolaNoua {
                 EcranParolaNoua(autentificare: autentificare)
-            } else if autentificare.sesiune != nil || esteDemo {
+            } else if let profilLocal {
                 EcranAcasa(
                     autentificare: autentificare,
                     esteDemo: esteDemo,
-                    iesireDemo: { esteDemo = false }
+                    iesireDemo: { esteDemo = false },
+                    profilLocal: profilLocal
                 )
+                .id(profilLocal.id)
             } else if !introducereFinalizata {
                 EcranBunVenit {
                     introducereFinalizata = true
@@ -66,4 +68,10 @@ private struct ContinutAplicatie: View {
         .background(culori.fundalPrincipal.ignoresSafeArea())
     }
 
+    private var profilLocal: ProfilLocalHabitQuest? {
+        if let utilizatorID = autentificare.sesiune?.user.id {
+            return .cont(utilizatorID)
+        }
+        return esteDemo ? .demo : nil
+    }
 }

@@ -13,6 +13,44 @@ final class GestionarObiceiuriTests: XCTestCase {
         return calendar
     }
 
+    func testDepoziteLocaleDiferiteIsiPastreazaDateleSeparate() throws {
+        let director = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: director) }
+
+        let fisierDemo = director.appendingPathComponent("demo/obiceiuri.json")
+        let fisierCont = director.appendingPathComponent("cont/obiceiuri.json")
+        let gestionarDemo = GestionarObiceiuri(
+            depozit: StocareObiceiuriJSON(fisier: fisierDemo),
+            calendar: calendar
+        )
+        let gestionarCont = GestionarObiceiuri(
+            depozit: StocareObiceiuriJSON(fisier: fisierCont),
+            calendar: calendar
+        )
+
+        _ = try creeazaHabit(in: gestionarDemo)
+        XCTAssertTrue(gestionarCont.stare.obiceiuri.isEmpty)
+
+        _ = try creeazaHabit(in: gestionarCont)
+
+        let demoReincarcat = GestionarObiceiuri(
+            depozit: StocareObiceiuriJSON(fisier: fisierDemo),
+            calendar: calendar
+        )
+        let contReincarcat = GestionarObiceiuri(
+            depozit: StocareObiceiuriJSON(fisier: fisierCont),
+            calendar: calendar
+        )
+
+        XCTAssertEqual(demoReincarcat.stare.obiceiuri.count, 1)
+        XCTAssertEqual(contReincarcat.stare.obiceiuri.count, 1)
+        XCTAssertNotEqual(
+            demoReincarcat.stare.obiceiuri.first?.id,
+            contReincarcat.stare.obiceiuri.first?.id
+        )
+    }
+
     func testCreazaObiceiValidSiCurataSpatiile() throws {
         let (gestionar, _) = try creeazaGestionar()
 

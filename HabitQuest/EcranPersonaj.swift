@@ -7,6 +7,7 @@ struct EcranPersonaj: View {
 
     let esteActiv: Bool
     let progresie: MotorProgresie
+    let defaults: UserDefaults
 
     @Binding var personaj: Personaj
     @State private var afiseazaAspect = false
@@ -14,6 +15,18 @@ struct EcranPersonaj: View {
     @AppStorage("animatiiActive") private var animatiiActive = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var stareAplicatie
+
+    init(
+        esteActiv: Bool,
+        progresie: MotorProgresie,
+        personaj: Binding<Personaj>,
+        defaults: UserDefaults = .standard
+    ) {
+        self.esteActiv = esteActiv
+        self.progresie = progresie
+        _personaj = personaj
+        self.defaults = defaults
+    }
 
     private var animatiaEstePermisa: Bool {
         esteActiv && animatiiActive && !reduceMotion && stareAplicatie == .active
@@ -87,7 +100,7 @@ struct EcranPersonaj: View {
                 PanouEchipamentPersonaj(personaj: $personaj)
             }
             .onChange(of: personaj) { _, personajActualizat in
-                StocarePersonaj.salveaza(personajActualizat)
+                StocarePersonaj.salveaza(personajActualizat, in: defaults)
             }
         }
     }

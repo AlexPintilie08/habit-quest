@@ -26,6 +26,10 @@ struct EcranProfilLocal: View {
     @AppStorage("numeProfilLocal") private var numeProfil: String = ""
     @State private var numeEditat = ""
 
+    init(defaults: UserDefaults = .standard) {
+        _numeProfil = AppStorage(wrappedValue: "", "numeProfilLocal", store: defaults)
+    }
+
     private var numeCuratat: String {
         numeEditat.trimmingCharacters(in: .whitespacesAndNewlines)
     }

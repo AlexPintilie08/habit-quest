@@ -4,6 +4,43 @@ import XCTest
 
 @MainActor
 final class MotorProgresieTests: XCTestCase {
+    func testPersistentaProgresieiEsteSeparataIntreDomenii() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let data = calendar.date(from: DateComponents(year: 2026, month: 12, day: 11))!
+        let numeSuiteDemo = "MotorProgresieTests-Demo-\(UUID().uuidString)"
+        let numeSuiteCont = "MotorProgresieTests-Cont-\(UUID().uuidString)"
+        let defaultsDemo = try XCTUnwrap(UserDefaults(suiteName: numeSuiteDemo))
+        let defaultsCont = try XCTUnwrap(UserDefaults(suiteName: numeSuiteCont))
+        defer {
+            defaultsDemo.removePersistentDomain(forName: numeSuiteDemo)
+            defaultsCont.removePersistentDomain(forName: numeSuiteCont)
+        }
+
+        let obicei = Obicei(
+            nume: "Citit",
+            obiectiv: 10,
+            unitate: .minute,
+            frecventa: .zilnica,
+            dataCrearii: data
+        )
+        let completare = CompletareObicei(
+            obiceiID: obicei.id,
+            zi: ZiCalendaristica(data: data, calendar: calendar)
+        )
+        let progresieDemo = MotorProgresie(defaults: defaultsDemo, calendar: calendar, dataCurenta: { data })
+        progresieDemo.reconciliaza(
+            cu: StareObiceiuri(obiceiuri: [obicei], completari: [completare]),
+            la: data
+        )
+
+        XCTAssertNotNil(defaultsDemo.data(forKey: MotorProgresie.cheiePersistenta))
+        XCTAssertNil(defaultsCont.data(forKey: MotorProgresie.cheiePersistenta))
+
+        let progresieCont = MotorProgresie(defaults: defaultsCont, calendar: calendar, dataCurenta: { data })
+        XCTAssertEqual(progresieCont.raport.completariIstorice, 0)
+    }
+
     func testRevendicareaMisiuniiAcordaImediatRecompensaDeNivel() throws {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(secondsFromGMT: 0)!

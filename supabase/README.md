@@ -57,4 +57,6 @@ Callback-ul nativ este `habitquest://auth/callback`, înregistrat în `HabitQues
 
 Contul Demo rămâne local și poate fi accesat fără conectivitate. Lipsa configurației cloud nu împiedică folosirea aplicației în Demo. Deconectarea șterge sesiunea Supabase din Keychain; nu șterge date locale sau cloud.
 
+Datele locale Habit Engine sunt separate per profil: Demo păstrează fișierul existent `Application Support/HabitQuest/obiceiuri.json` și preferințele istorice, iar fiecare cont Auth folosește `Application Support/HabitQuest/Profiles/<uuid>/` și un domeniu UserDefaults separat. Obiceiurile, progresia și personajul folosesc spațiul profilului curent; inițializarea demonstrativă rulează numai pentru Demo și numai când acesta nu are date. Fișierul existent nu este șters și nu este importat automat într-un cont autentificat. Migrarea/importul lui rămâne o operațiune explicită pentru o etapă viitoare.
+
 Linkul Supabase CLI este stare locală în `supabase/.temp/`; nu include fișierele din `.temp` în versionare. Comenzile pentru migrări remote trebuie să specifice `--remote` chiar și când proiectul este legat local. Migrarea 01.01 configurează clientul iOS; schema cloud din 11 decembrie 2026 este în migrările de mai sus.
