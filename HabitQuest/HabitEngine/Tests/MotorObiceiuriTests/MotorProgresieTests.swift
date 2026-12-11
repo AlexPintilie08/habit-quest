@@ -1,0 +1,88 @@
+import Foundation
+import XCTest
+@testable import MotorObiceiuri
+
+@MainActor
+final class MotorProgresieTests: XCTestCase {
+    func testRevendicareaMisiuniiAcordaImediatRecompensaDeNivel() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        calendar.firstWeekday = 2
+        calendar.minimumDaysInFirstWeek = 4
+
+        let data = calendar.date(from: DateComponents(year: 2026, month: 12, day: 11))!
+        let inceputObicei = calendar.date(byAdding: .day, value: -60, to: data)!
+        let obicei = Obicei(
+            nume: "Citit",
+            dificultate: .mediu,
+            obiectiv: 10,
+            unitate: .minute,
+            frecventa: .zilnica,
+            dataCrearii: inceputObicei
+        )
+
+        let completari = stride(from: 1, through: 43, by: 2).compactMap { zileInUrma -> CompletareObicei? in
+            guard let zi = calendar.date(byAdding: .day, value: -zileInUrma, to: data) else { return nil }
+            return CompletareObicei(obiceiID: obicei.id, zi: ZiCalendaristica(data: zi, calendar: calendar))
+        }
+
+        var starePersistenta = StareProgresie()
+        starePersistenta.evenimenteCompletare = completari.map {
+            EvenimentCompletare(id: $0.id, zi: $0.zi, xp: 20, categorie: nil, esteActiv: true)
+        }
+        starePersistenta.completariIstoriceMaxime = 25
+        starePersistenta.categoriiCompletariMigrata = true
+
+        let numeSuite = "MotorProgresieTests-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: numeSuite))
+        defer { defaults.removePersistentDomain(forName: numeSuite) }
+        defaults.set(try JSONEncoder().encode(starePersistenta), forKey: MotorProgresie.cheiePersistenta)
+
+        let progresie = MotorProgresie(defaults: defaults, calendar: calendar, dataCurenta: { data })
+        progresie.reconciliaza(
+            cu: StareObiceiuri(obiceiuri: [obicei], completari: completari),
+            la: data
+        )
+
+        XCTAssertEqual(progresie.raport.nivel, 3)
+        XCTAssertFalse(progresie.tranzactii.contains { $0.id == "recompensa-nivel-recompensa-4" })
+        XCTAssertTrue(progresie.revendicaMisiune("journey-25"))
+
+        XCTAssertEqual(progresie.raport.nivel, 4)
+        XCTAssertTrue(progresie.tranzactii.contains { $0.id == "recompensa-nivel-recompensa-4" })
+        XCTAssertFalse(progresie.revendicaMisiune("journey-25"))
+    }
+
+    func testRataCompletareIncludeObiceiurileSaptamanale() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        calendar.firstWeekday = 2
+        calendar.minimumDaysInFirstWeek = 4
+
+        let data = calendar.date(from: DateComponents(year: 2026, month: 12, day: 13))!
+        let inceputObicei = calendar.date(byAdding: .day, value: -14, to: data)!
+        let obicei = Obicei(
+            nume: "Alergare",
+            obiectiv: 3,
+            unitate: .sesiuni,
+            frecventa: .saptamanala(sesiuniTinta: 3),
+            dataCrearii: inceputObicei
+        )
+        let completari = [1, 3].compactMap { zileInUrma -> CompletareObicei? in
+            guard let zi = calendar.date(byAdding: .day, value: -zileInUrma, to: data) else { return nil }
+            return CompletareObicei(obiceiID: obicei.id, zi: ZiCalendaristica(data: zi, calendar: calendar))
+        }
+
+        let numeSuite = "MotorProgresieTests-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: numeSuite))
+        defer { defaults.removePersistentDomain(forName: numeSuite) }
+
+        let progresie = MotorProgresie(defaults: defaults, calendar: calendar, dataCurenta: { data })
+        progresie.reconciliaza(
+            cu: StareObiceiuri(obiceiuri: [obicei], completari: completari),
+            la: data
+        )
+
+        XCTAssertEqual(progresie.raport.rataCompletare7Zile, 2.0 / 3.0, accuracy: 0.0001)
+    }
+}

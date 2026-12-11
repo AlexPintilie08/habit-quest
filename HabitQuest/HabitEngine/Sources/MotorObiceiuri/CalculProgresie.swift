@@ -65,28 +65,45 @@ extension MotorProgresie {
     }
 
     private func rataCompletare(in activitate: [PunctActivitateProgresie]) -> Double {
-        let obiceiuriZilnice = stareObiceiuriCurenta.obiceiuri.filter {
-            $0.esteActiv && $0.frecventa == .zilnica
-        }
-        guard !obiceiuriZilnice.isEmpty else { return 0 }
-        let iduri = Set(obiceiuriZilnice.map(\.id))
-        let completari = Set(stareObiceiuriCurenta.completari.filter { iduri.contains($0.obiceiID) }.map(\.id))
+        let obiceiuriActive = stareObiceiuriCurenta.obiceiuri.filter(\.esteActiv)
+        let zile = activitate.map { calendar.startOfDay(for: $0.zi) }
+        let completari = Set(stareObiceiuriCurenta.completari.map(\.id))
         var completariProgramate = 0
-        var totalProgramat = 0
+        var totalProgramat = 0.0
 
-        for punct in activitate {
-            let zi = ZiCalendaristica(data: punct.zi, calendar: calendar)
-            let programate = obiceiuriZilnice.filter {
-                calendar.startOfDay(for: $0.dataCrearii) <= calendar.startOfDay(for: punct.zi)
+        for obicei in obiceiuriActive {
+            let zileActive = zile.filter {
+                calendar.startOfDay(for: obicei.dataCrearii) <= $0
             }
-            totalProgramat += programate.count
-            completariProgramate += programate.filter {
-                completari.contains(CompletareObicei(obiceiID: $0.id, zi: zi).id)
+
+            completariProgramate += zileActive.filter { zi in
+                completari.contains(
+                    CompletareObicei(
+                        obiceiID: obicei.id,
+                        zi: ZiCalendaristica(data: zi, calendar: calendar)
+                    ).id
+                )
             }.count
+
+            switch obicei.frecventa {
+            case .zilnica:
+                totalProgramat += Double(zileActive.count)
+            case let .saptamanala(sesiuniTinta):
+                var zilePeSaptamana: [Date: Int] = [:]
+                for zi in zileActive {
+                    guard let inceputSaptamana = calendar.dateInterval(of: .weekOfYear, for: zi)?.start else {
+                        continue
+                    }
+                    zilePeSaptamana[inceputSaptamana, default: 0] += 1
+                }
+                totalProgramat += zilePeSaptamana.values.reduce(0.0) {
+                    $0 + Double($1 * sesiuniTinta) / 7
+                }
+            }
         }
 
         guard totalProgramat > 0 else { return 0 }
-        return Double(completariProgramate) / Double(totalProgramat)
+        return min(Double(completariProgramate) / totalProgramat, 1)
     }
 
     private func calculeazaSeriiObiceiuri(panaLa data: Date) -> [SerieObiceiProgresie] {

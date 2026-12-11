@@ -111,7 +111,9 @@ extension MotorProgresie {
                 data: dataCurenta()
             )
         )
-        return salveaza(stareNoua)
+        guard salveaza(stareNoua) else { return false }
+        reconciliaza(cu: stareObiceiuriCurenta)
+        return true
     }
 
     @discardableResult
@@ -133,7 +135,9 @@ extension MotorProgresie {
                 data: dataCurenta()
             )
         )
-        return salveaza(stareNoua)
+        guard salveaza(stareNoua) else { return false }
+        reconciliaza(cu: stareObiceiuriCurenta)
+        return true
     }
 
     @discardableResult

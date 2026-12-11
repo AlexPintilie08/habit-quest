@@ -81,7 +81,7 @@ enum InitializatorProfilDemo {
             )
         }
         let completari = obiceiuri.indices.flatMap { index in
-            sabloane[index].zileCompletate.sorted().compactMap { zileInUrma in
+            sabloane[index].zileCompletate.sorted().compactMap { zileInUrma -> CompletareObicei? in
                 guard let data = calendar.date(byAdding: .day, value: -zileInUrma, to: inceputulZilei) else {
                     return nil
                 }

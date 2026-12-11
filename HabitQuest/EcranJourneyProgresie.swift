@@ -186,21 +186,21 @@ private struct HartaJourneyProgresie: View {
     private func simbol(_ regiune: RegiuneProgresie) -> String {
         if !regiune.esteDeblocata { return "lock.fill" }
         switch regiune.id {
-        case "inceput": "door.left.hand.open"
-        case "padurea-soaptelor": "tree.fill"
-        case "valea-disciplinei": "mountain.2.fill"
-        case "muntii-cristal": "diamond.fill"
-        case "ruinele-vechi": "building.columns.fill"
-        default: "building.2.fill"
+        case "inceput": return "door.left.hand.open"
+        case "padurea-soaptelor": return "tree.fill"
+        case "valea-disciplinei": return "mountain.2.fill"
+        case "muntii-cristal": return "diamond.fill"
+        case "ruinele-vechi": return "building.columns.fill"
+        default: return "building.2.fill"
         }
     }
 
     private func culoare(_ regiune: RegiuneProgresie) -> Color {
         guard regiune.esteDeblocata else { return culori.suprafataAlternativa }
         switch regiune.id {
-        case "inceput", "padurea-soaptelor": culori.progres
-        case "valea-disciplinei", "muntii-cristal": culori.actiune
-        default: culori.accentChihlimbar
+        case "inceput", "padurea-soaptelor": return culori.progres
+        case "valea-disciplinei", "muntii-cristal": return culori.actiune
+        default: return culori.accentChihlimbar
         }
     }
 
