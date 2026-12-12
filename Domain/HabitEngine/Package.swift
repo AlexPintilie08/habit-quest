@@ -11,7 +11,11 @@ let package = Package(
         .library(name: "MotorObiceiuri", targets: ["MotorObiceiuri"])
     ],
     targets: [
-        .target(name: "MotorObiceiuri"),
-        .testTarget(name: "MotorObiceiuriTests", dependencies: ["MotorObiceiuri"])
+        .target(name: "MotorObiceiuri", exclude: ["README.md"]),
+        .testTarget(
+            name: "MotorObiceiuriTests",
+            dependencies: ["MotorObiceiuri"],
+            exclude: ["README.md"]
+        )
     ]
 )

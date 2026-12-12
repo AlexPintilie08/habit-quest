@@ -12,7 +12,7 @@ Aplicația folosește SDK-ul oficial `supabase-swift` 2.55.8 și cheia publishab
 
 ### Configurarea aplicației
 
-Xcode folosește `HabitQuest/Supabase.example.xcconfig` ca bază. Creează `HabitQuest/Supabase.local.xcconfig` cu valorile reale:
+Xcode folosește `App/Configuration/Supabase.example.xcconfig` ca bază. Creează `App/Configuration/Supabase.local.xcconfig` cu valorile reale:
 
 ```xcconfig
 SUPABASE_SLASH = /
@@ -53,7 +53,7 @@ Testul de izolare folosește două identități Auth sintetice temporare și fac
 
 Aplicația folosește Supabase Auth pentru înregistrare și conectare cu email și parolă, confirmarea adresei, resetarea parolei și restaurarea sesiunii. SDK-ul păstrează sesiunea în Keychain pe platformele Apple. Profilul cloud și preferințele sunt create idempotent de triggerul de la inserarea utilizatorului Auth; datele Habit Engine rămân locale în această etapă.
 
-Callback-ul nativ este `habitquest://auth/callback`, înregistrat în `HabitQuest/Info.plist` și folosit pentru confirmare și recuperarea parolei. URL-ul trebuie să existe și în Auth → URL Configuration → Redirect URLs pentru proiectul Supabase. Nu dezactiva confirmarea emailului pentru a ocoli această configurare. Apple și Google rămân dezactivate până la o etapă separată cu configurarea furnizorilor și entitlements.
+Callback-ul nativ este `habitquest://auth/callback`, înregistrat în `App/Configuration/Info.plist` și folosit pentru confirmare și recuperarea parolei. URL-ul trebuie să existe și în Auth → URL Configuration → Redirect URLs pentru proiectul Supabase. Nu dezactiva confirmarea emailului pentru a ocoli această configurare. Apple și Google rămân dezactivate până la o etapă separată cu configurarea furnizorilor și entitlements.
 
 Contul Demo rămâne local și poate fi accesat fără conectivitate. Lipsa configurației cloud nu împiedică folosirea aplicației în Demo. Deconectarea șterge sesiunea Supabase din Keychain; nu șterge date locale sau cloud.
 

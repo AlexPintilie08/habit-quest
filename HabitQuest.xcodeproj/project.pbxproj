@@ -112,6 +112,7 @@
 		000000000000000000000100 = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Supabase.example.xcconfig; sourceTree = "<group>"; };
 		000000000000000000000102 = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		000000000000000000000104 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SincronizareSupabase.swift; sourceTree = "<group>"; };
+		F20000000000000000000019 /* deploy.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = deploy.sh; sourceTree = "<group>"; };
 		000000000000000000000005 = {
 			isa = PBXFileReference;
 			explicitFileType = wrapper.application;
@@ -129,83 +130,277 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		000000000000000000000113 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (000000000000000000000107,); runOnlyForDeploymentPostprocessing = 0; };
+/* Begin PBXGroup section */
 		000000000000000000000007 = {
 			isa = PBXGroup;
 			children = (
-				000000000000000000000009,
-				000000000000000000000008,
-				000000000000000000000112,
+				000000000000000000000009 /* App */,
+				000000000000000000000008 /* Products */,
+				F20000000000000000000001 /* Frontend */,
+				F2000000000000000000000E /* Domain */,
+				F20000000000000000000010 /* Backend */,
+				F20000000000000000000012 /* Rendering */,
+				F20000000000000000000015 /* Resources */,
+				F20000000000000000000018 /* Scripts */,
+				000000000000000000000112 /* HabitQuestTests */,
 			);
 			sourceTree = "<group>";
 		};
-		000000000000000000000008 = {
+		000000000000000000000008 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				000000000000000000000005,
-				000000000000000000000111,
+				000000000000000000000005 /* HabitQuest.app */,
+				000000000000000000000111 /* HabitQuestTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
 		};
-		000000000000000000000009 = {
+		000000000000000000000009 /* App */ = {
 			isa = PBXGroup;
 			children = (
 				000000000000000000000003,
-				000000000000000000000099,
-				000000000000000000000104,
-				000000000000000000000108,
+				000000000000000000000024,
+				000000000000000000000027,
+				000000000000000000000083,
+				F20000000000000000000017,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		F20000000000000000000017 /* Configuration */ = {
+			isa = PBXGroup;
+			children = (
 				000000000000000000000100,
 				000000000000000000000102,
-				000000000000000000000004,
-				000000000000000000000024,
-				000000000000000000000025,
-				000000000000000000000026,
-				000000000000000000000027,
-				000000000000000000000029,
-				000000000000000000000031,
-				000000000000000000000033,
-				000000000000000000000035,
-				000000000000000000000037,
-				000000000000000000000071,
-				000000000000000000000073,
-				000000000000000000000075,
-				000000000000000000000042,
-				000000000000000000000044,
-				000000000000000000000046,
-				000000000000000000000048,
-				000000000000000000000050,
-				000000000000000000000052,
+			);
+			path = Configuration;
+			sourceTree = "<group>";
+		};
+		F20000000000000000000001 /* Frontend */ = {
+			isa = PBXGroup;
+			children = (
+				F20000000000000000000002,
+				F20000000000000000000003,
+			);
+			path = Frontend;
+			sourceTree = "<group>";
+		};
+		F20000000000000000000002 /* Features */ = {
+			isa = PBXGroup;
+			children = (
+				F20000000000000000000005,
+				F20000000000000000000006,
+				F20000000000000000000007,
+				F20000000000000000000008,
+				F20000000000000000000009,
+				F2000000000000000000000A,
+				F2000000000000000000000B,
+				F2000000000000000000000C,
+				F2000000000000000000000D,
+			);
+			path = Features;
+			sourceTree = "<group>";
+		};
+		F20000000000000000000003 /* Components */ = {
+			isa = PBXGroup;
+			children = (
+				F20000000000000000000004,
+				000000000000000000000085,
+			);
+			path = Components;
+			sourceTree = "<group>";
+		};
+		F20000000000000000000004 /* DesignSystem */ = {
+			isa = PBXGroup;
+			children = (
 				000000000000000000000054,
-				000000000000000000000057,
-				000000000000000000000058,
-				000000000000000000000060,
+			);
+			path = DesignSystem;
+			sourceTree = "<group>";
+		};
+		F20000000000000000000005 /* Authentication */ = {
+			isa = PBXGroup;
+			children = (
+				000000000000000000000026,
+			);
+			path = Authentication;
+			sourceTree = "<group>";
+		};
+		F20000000000000000000006 /* Onboarding */ = {
+			isa = PBXGroup;
+			children = (
+				000000000000000000000004,
+				000000000000000000000029,
+				000000000000000000000025,
+			);
+			path = Onboarding;
+			sourceTree = "<group>";
+		};
+		F20000000000000000000007 /* Today */ = {
+			isa = PBXGroup;
+			children = (
 				000000000000000000000062,
 				000000000000000000000077,
 				000000000000000000000079,
 				000000000000000000000082,
-				000000000000000000000083,
-				000000000000000000000085,
-				000000000000000000000087,
-				000000000000000000000089,
-				000000000000000000000091,
-				000000000000000000000094,
-				000000000000000000000095,
-				000000000000000000000063,
-				000000000000000000000069,
-				000000000000000000000040,
 			);
-			path = HabitQuest;
+			path = Today;
 			sourceTree = "<group>";
 		};
-		000000000000000000000112 = {isa = PBXGroup; children = (000000000000000000000109,); path = HabitQuestTests; sourceTree = "<group>"; };
-		000000000000000000000040 = {
+		F20000000000000000000008 /* Habits */ = {
+			isa = PBXGroup;
+			children = (
+				000000000000000000000063,
+				000000000000000000000069,
+			);
+			path = Habits;
+			sourceTree = "<group>";
+		};
+		F20000000000000000000009 /* Sat */ = {
+			isa = PBXGroup;
+			children = (
+				000000000000000000000087,
+			);
+			path = Sat;
+			sourceTree = "<group>";
+		};
+		F2000000000000000000000A /* Journey */ = {
+			isa = PBXGroup;
+			children = (
+				000000000000000000000089,
+			);
+			path = Journey;
+			sourceTree = "<group>";
+		};
+		F2000000000000000000000B /* Character */ = {
+			isa = PBXGroup;
+			children = (
+				000000000000000000000035,
+				000000000000000000000052,
+				000000000000000000000057,
+				000000000000000000000058,
+			);
+			path = Character;
+			sourceTree = "<group>";
+		};
+		F2000000000000000000000C /* Settings */ = {
+			isa = PBXGroup;
+			children = (
+				000000000000000000000037,
+				000000000000000000000071,
+				000000000000000000000073,
+				000000000000000000000075,
+			);
+			path = Settings;
+			sourceTree = "<group>";
+		};
+		F2000000000000000000000D /* Statistics */ = {
+			isa = PBXGroup;
+			children = (
+				000000000000000000000091,
+			);
+			path = Statistics;
+			sourceTree = "<group>";
+		};
+		F2000000000000000000000E /* Domain */ = {
+			isa = PBXGroup;
+			children = (
+				F2000000000000000000000F,
+			);
+			path = Domain;
+			sourceTree = "<group>";
+		};
+		F2000000000000000000000F /* Character */ = {
+			isa = PBXGroup;
+			children = (
+				000000000000000000000033,
+				000000000000000000000042,
+				000000000000000000000044,
+				000000000000000000000046,
+				000000000000000000000048,
+				000000000000000000000060,
+			);
+			path = Character;
+			sourceTree = "<group>";
+		};
+		F20000000000000000000010 /* Backend */ = {
+			isa = PBXGroup;
+			children = (
+				F20000000000000000000011,
+			);
+			path = Backend;
+			sourceTree = "<group>";
+		};
+		F20000000000000000000011 /* Supabase */ = {
+			isa = PBXGroup;
+			children = (
+				000000000000000000000099,
+				000000000000000000000104,
+				000000000000000000000108,
+			);
+			path = Supabase;
+			sourceTree = "<group>";
+		};
+		F20000000000000000000012 /* Rendering */ = {
+			isa = PBXGroup;
+			children = (
+				F20000000000000000000013,
+				F20000000000000000000014,
+			);
+			path = Rendering;
+			sourceTree = "<group>";
+		};
+		F20000000000000000000013 /* Character */ = {
+			isa = PBXGroup;
+			children = (
+				000000000000000000000050,
+			);
+			path = Character;
+			sourceTree = "<group>";
+		};
+		F20000000000000000000014 /* World */ = {
+			isa = PBXGroup;
+			children = (
+				000000000000000000000094,
+				000000000000000000000095,
+			);
+			path = World;
+			sourceTree = "<group>";
+		};
+		F20000000000000000000015 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				000000000000000000000031,
+				F20000000000000000000016,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		F20000000000000000000016 /* Sounds */ = {
 			isa = PBXGroup;
 			children = (
 				000000000000000000000039,
 			);
-			path = Sunete;
+			path = Sounds;
 			sourceTree = "<group>";
 		};
+		F20000000000000000000018 /* Scripts */ = {
+			isa = PBXGroup;
+			children = (
+				F20000000000000000000019,
+			);
+			path = Scripts;
+			sourceTree = "<group>";
+		};
+		000000000000000000000112 /* HabitQuestTests */ = {
+			isa = PBXGroup;
+			children = (
+				000000000000000000000109,
+			);
+			path = "Tests/HabitQuestTests";
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
 		000000000000000000000117 = {isa = PBXNativeTarget; buildConfigurationList = 000000000000000000000120; buildPhases = (000000000000000000000114, 000000000000000000000113,); buildRules = (); dependencies = (000000000000000000000116,); name = HabitQuestTests; productName = HabitQuestTests; productReference = 000000000000000000000111; productType = "com.apple.product-type.bundle.unit-test"; };
 		000000000000000000000010 = {
 			isa = PBXNativeTarget;
@@ -348,7 +543,7 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 000000000000000000000100;
 			buildSettings = {
-				INFOPLIST_FILE = HabitQuest/Info.plist;
+				INFOPLIST_FILE = App/Configuration/Info.plist;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -375,7 +570,7 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 000000000000000000000100;
 			buildSettings = {
-				INFOPLIST_FILE = HabitQuest/Info.plist;
+				INFOPLIST_FILE = App/Configuration/Info.plist;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -419,7 +614,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		000000000000000000000066 = {isa = XCLocalSwiftPackageReference; relativePath = HabitQuest/HabitEngine; };
+		000000000000000000000066 = {isa = XCLocalSwiftPackageReference; relativePath = Domain/HabitEngine; };
 		000000000000000000000067 = {isa = XCSwiftPackageProductDependency; package = 000000000000000000000066; productName = MotorObiceiuri; };
 		000000000000000000000097 = {isa = XCSwiftPackageProductDependency; package = 000000000000000000000098; productName = Supabase; };
 		000000000000000000000098 = {isa = XCRemoteSwiftPackageReference; repositoryURL = "https://github.com/supabase/supabase-swift.git"; requirement = {kind = upToNextMajorVersion; minimumVersion = 2.55.8; }; };
