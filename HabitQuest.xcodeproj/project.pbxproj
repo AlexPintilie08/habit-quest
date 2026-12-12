@@ -55,6 +55,8 @@
 		000000000000000000000093 = {isa = PBXBuildFile; fileRef = 000000000000000000000095; };
 		000000000000000000000096 = {isa = PBXBuildFile; productRef = 000000000000000000000097; };
 		000000000000000000000101 = {isa = PBXBuildFile; fileRef = 000000000000000000000099; };
+		F30000000000000000000001 = {isa = PBXBuildFile; fileRef = F30000000000000000000003; };
+		F30000000000000000000002 = {isa = PBXBuildFile; fileRef = F30000000000000000000004; };
 		000000000000000000000103 = {isa = PBXBuildFile; fileRef = 000000000000000000000104; };
 		000000000000000000000108 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MaparePersonajSincronizare.swift; sourceTree = "<group>"; };
 		000000000000000000000109 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SincronizarePersonajTests.swift; sourceTree = "<group>"; };
@@ -109,6 +111,8 @@
 		000000000000000000000094 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModeleLume3D.swift; sourceTree = "<group>"; };
 		000000000000000000000095 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScenaLumeRealityKit.swift; sourceTree = "<group>"; };
 		000000000000000000000099 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConfiguratieSupabase.swift; sourceTree = "<group>"; };
+		F30000000000000000000003 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfilLocalHabitQuest.swift; sourceTree = "<group>"; };
+		F30000000000000000000004 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GestionarAutentificare.swift; sourceTree = "<group>"; };
 		000000000000000000000100 = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Supabase.example.xcconfig; sourceTree = "<group>"; };
 		000000000000000000000102 = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		000000000000000000000104 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SincronizareSupabase.swift; sourceTree = "<group>"; };
@@ -335,6 +339,8 @@
 			isa = PBXGroup;
 			children = (
 				000000000000000000000099,
+				F30000000000000000000003,
+				F30000000000000000000004,
 				000000000000000000000104,
 				000000000000000000000108,
 			);
@@ -494,6 +500,8 @@
 				000000000000000000000059,
 				000000000000000000000064,
 				000000000000000000000101,
+				F30000000000000000000001,
+				F30000000000000000000002,
 				000000000000000000000103,
 				000000000000000000000105,
 				000000000000000000000076,
