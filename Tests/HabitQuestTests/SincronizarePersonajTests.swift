@@ -216,4 +216,97 @@ final class SincronizarePersonajTests: XCTestCase {
         XCTAssertEqual(StocarePersonaj.incarca(din: profilA.defaults).nume, "Personaj A")
         XCTAssertEqual(StocarePersonaj.incarca(din: profilB.defaults).nume, "Personaj B")
     }
+
+    func testOperatiilePastreazaContractulWireSupabase() throws {
+        let id = try XCTUnwrap(UUID(uuidString: "A9000000-0000-4000-8000-000000000009"))
+        let personaj = Personaj(nume: "Aventurier")
+        let operatii: [(OperatieSincronizare, Set<String>)] = [
+            (
+                OperatieSincronizare(
+                    tip: "habit", cheie: id.uuidString, revizieDeBaza: 2,
+                    date: .obicei(ObiceiSyncPayload(
+                        id: id, nume: "Citit", tip: "positive", dificultate: "mediu", categorie: "learning",
+                        obiectiv: 15, unitate: "minute", frecventa: "zilnica", tintaSaptamanala: 5,
+                        dataCrearii: "2026-12-01T10:00:00Z", arhivat: false, sters: false
+                    ))
+                ),
+                ["id", "name", "habit_type", "difficulty", "category", "goal_value", "goal_unit", "frequency_type", "weekly_target", "created_at", "archived", "deleted"]
+            ),
+            (
+                OperatieSincronizare(
+                    tip: "completion", cheie: "\(id.uuidString):2026-12-12", revizieDeBaza: 3,
+                    date: .completare(CompletareSyncPayload(
+                        obiceiID: id, zi: "2026-12-12", rezultat: "completed",
+                        dataCompletarii: "2026-12-12T10:00:00Z", stearsa: false
+                    ))
+                ),
+                ["habit_id", "completed_on", "outcome", "completed_at", "deleted"]
+            ),
+            (
+                OperatieSincronizare(
+                    tip: "snapshot", cheie: "2026-12-12", revizieDeBaza: 4,
+                    date: .instantaneu(InstantaneuSyncPayload(
+                        zi: "2026-12-12", esteFinalizat: true,
+                        intrari: [IntrareSyncPayload(
+                            obiceiID: id, nume: "Citit", tip: "positive", obiectiv: 15, unitate: "minute",
+                            frecventa: "zilnica", tintaSaptamanala: 5, rezultat: "completed",
+                            rezultatSaptamanal: "onTrack"
+                        )],
+                        sters: false
+                    ))
+                ),
+                ["snapshot_date", "is_finalized", "entries", "deleted"]
+            ),
+            (
+                OperatieSincronizare(
+                    tip: "building", cheie: id.uuidString, revizieDeBaza: 5,
+                    date: .cladire(CladireSyncPayload(obiceiID: id, tip: "library", x: 0.25, y: 0.75))
+                ),
+                ["habit_id", "building_type", "position_x", "position_y"]
+            ),
+            (
+                OperatieSincronizare(
+                    tip: "profile", cheie: id.uuidString, revizieDeBaza: 6,
+                    date: .profil(ProfilSyncPayload(numeAfisat: "Alex"))
+                ),
+                ["display_name"]
+            ),
+            (
+                OperatieSincronizare(
+                    tip: "preferences", cheie: id.uuidString, revizieDeBaza: 7,
+                    date: .preferinte(PreferinteSyncPatch(
+                        tema: "forest", modAspect: "dark", accent: "verde", sunete: true,
+                        haptice: true, animatii: false, mementoActiv: true, mementoMinute: 480
+                    ))
+                ),
+                ["theme", "appearance_mode", "accent", "sounds_enabled", "haptics_enabled", "animations_enabled", "daily_reminder_enabled", "daily_reminder_minute"]
+            ),
+            (
+                OperatieSincronizare(
+                    tip: "character", cheie: id.uuidString, revizieDeBaza: 8,
+                    date: .personaj(PatchPersonajSincronizare(personaj: personaj, campuri: [.nume]))
+                ),
+                ["display_name"]
+            ),
+            (
+                OperatieSincronizare(
+                    tip: "equipment", cheie: "armaPrincipala", revizieDeBaza: 9,
+                    date: .echipament(PatchEchipamentSincronizare(identificatorObiect: "sabie_fier", esteEchipat: true))
+                ),
+                ["item_code", "equipped"]
+            )
+        ]
+
+        for (operatie, cheiPayload) in operatii {
+            let dateCodificate = try JSONEncoder().encode(operatie)
+            let obiect = try XCTUnwrap(JSONSerialization.jsonObject(with: dateCodificate) as? [String: Any])
+            let payload = try XCTUnwrap(obiect["data"] as? [String: Any])
+
+            XCTAssertEqual(obiect["type"] as? String, operatie.tip)
+            XCTAssertEqual(obiect["key"] as? String, operatie.cheie)
+            XCTAssertEqual((obiect["base_revision"] as? NSNumber)?.int64Value, operatie.revizieDeBaza)
+            XCTAssertEqual(Set(payload.keys), cheiPayload)
+            XCTAssertNoThrow(try JSONDecoder().decode(OperatieSincronizare.self, from: dateCodificate))
+        }
+    }
 }
