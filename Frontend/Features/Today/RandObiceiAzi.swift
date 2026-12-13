@@ -5,6 +5,8 @@ struct RandObiceiAzi: View {
     let obicei: Obicei
     let gestionar: GestionarObiceiuri
     let esteCompletat: Bool
+    var dataSelectata = Date.now
+    var esteEditabil = true
     let actiuneCompletare: () -> Void
     let rezultatZi: RezultatObiceiZi
     let progres: ProgresExperientaObicei?
@@ -19,7 +21,7 @@ struct RandObiceiAzi: View {
     }
 
     private var culoarePictograma: Color {
-        pictograma.culoare ?? culori.textSecundar
+        culori.culoarePentru(pictograma.familie)
     }
 
     var body: some View {
@@ -49,7 +51,7 @@ struct RandObiceiAzi: View {
                             .foregroundStyle(culori.textSecundar)
 
                         if case let .saptamanala(sesiuniTinta) = obicei.frecventa {
-                            Text("Progres săptămânal: \(gestionar.progresSaptamanal(pentru: obicei))/\(sesiuniTinta)")
+                            Text("Săptămâna selectată: \(gestionar.progresSaptamanal(pentru: obicei, la: dataSelectata)) din \(sesiuniTinta)")
                                 .font(TipografieHabitQuest.detaliu)
                                 .foregroundStyle(culori.textSecundar)
                         }
@@ -64,7 +66,7 @@ struct RandObiceiAzi: View {
             }
             .buttonStyle(.plain)
 
-            if obicei.tip == .negativ {
+            if obicei.tip == .negativ && esteEditabil {
                 Menu {
                     Button("Am evitat obiceiul", systemImage: "checkmark.circle") {
                         actiuneRezultat(.evitat)
@@ -87,13 +89,13 @@ struct RandObiceiAzi: View {
                 .accessibilityLabel("Înregistrează rezultatul pentru \(obicei.nume)")
                 .accessibilityValue(titluRezultat)
                 .accessibilityIdentifier("rezultat-\(obicei.id.uuidString)")
-            } else {
+            } else if obicei.tip == .pozitiv && esteEditabil {
                 Button(action: actiuneCompletare) {
-                Image(systemName: esteCompletat ? "checkmark.circle.fill" : "circle")
+                    Image(systemName: esteCompletat ? "checkmark.circle.fill" : "circle")
                     .font(TipografieHabitQuest.subtitlu)
-                    .foregroundStyle(esteCompletat ? culori.progres : culori.textSecundar)
+                    .foregroundStyle(esteCompletat ? culori.succes : culori.textSecundar)
                     .contentTransition(animatiiActive && !reduceMiscarea ? .symbolEffect(.replace) : .identity)
-                    .animation(animatiiActive && !reduceMiscarea ? MiscareHabitQuest.scurta : nil, value: esteCompletat)
+                    .animation(MiscareHabitQuest.permisa(animatiiActive, reduceMotion: reduceMiscarea), value: esteCompletat)
                     .frame(
                         minWidth: SpatiiHabitQuest.zonaInteractivaMinima,
                         minHeight: SpatiiHabitQuest.zonaInteractivaMinima
@@ -106,6 +108,18 @@ struct RandObiceiAzi: View {
             )
             .accessibilityValue(esteCompletat ? "Realizat astăzi" : "Nerealizat")
             .accessibilityIdentifier("completare-\(obicei.id.uuidString)")
+            } else {
+                let status = obicei.tip == .pozitiv
+                    ? (esteCompletat ? "Completat" : "Necompletat")
+                    : titluRezultat
+                let simbol = obicei.tip == .pozitiv
+                    ? (esteCompletat ? "checkmark.circle.fill" : "circle")
+                    : simbolRezultat
+                Label(status, systemImage: simbol)
+                    .font(TipografieHabitQuest.detaliu.weight(.semibold))
+                    .foregroundStyle(obicei.tip == .pozitiv && esteCompletat ? culori.succes : culoareRezultat)
+                    .frame(minWidth: SpatiiHabitQuest.zonaInteractivaMinima, minHeight: SpatiiHabitQuest.zonaInteractivaMinima)
+                    .accessibilityLabel("\(status), \(obicei.nume)")
             }
         }
         .padding(.vertical, SpatiiHabitQuest.mic)
@@ -114,9 +128,12 @@ struct RandObiceiAzi: View {
 
     private var titluRezultat: String {
         switch rezultatZi {
-        case .evitat: "Evitata"
-        case .abatere: "Abatere"
-        default: "Noteaza"
+        case .evitat: "Evitare înregistrată"
+        case .abatere: "Abatere înregistrată"
+        case .ratat: "Neîndeplinit"
+        case .necunoscut: "Fără înregistrare"
+        case .pauza: "Pauză"
+        default: "În așteptare"
         }
     }
 
@@ -124,6 +141,9 @@ struct RandObiceiAzi: View {
         switch rezultatZi {
         case .evitat: "checkmark.circle.fill"
         case .abatere: "arrow.uturn.backward.circle.fill"
+        case .ratat: "xmark.circle.fill"
+        case .necunoscut: "questionmark.circle"
+        case .pauza: "pause.circle"
         default: "ellipsis.circle"
         }
     }
@@ -153,14 +173,11 @@ struct RandObiceiAzi: View {
             .foregroundStyle(culori.textSecundar)
 
             if progres.pragUrmator != nil {
-                ProgressView(value: progres.progresUrmator)
-                    .tint(culori.actiune)
-                    .animation(
-                        animatiiActive && !reduceMiscarea ? MiscareHabitQuest.scurta : nil,
-                        value: progres.perioadeReusite
-                    )
-                    .accessibilityLabel("Progres spre nivelul următor pentru \(obicei.nume)")
-                    .accessibilityValue("\(progres.perioadeReusite) din \(progres.pragUrmator ?? 0) perioade reușite")
+                IndicatorProgresHabitQuest(
+                    valoare: progres.progresUrmator,
+                    titluAccesibil: "Progres spre nivelul următor pentru \(obicei.nume)",
+                    valoareAccesibila: "\(progres.perioadeReusite) din \(progres.pragUrmator ?? 0) perioade reușite"
+                )
             }
         }
     }
@@ -168,7 +185,7 @@ struct RandObiceiAzi: View {
 
 private struct PictogramaObiceiAzi {
     let simbol: String
-    let culoare: Color?
+    let familie: FamilieCuloareObicei
 
     static func pentru(_ nume: String) -> Self {
         let numeNormalizat = nume.folding(
@@ -177,23 +194,23 @@ private struct PictogramaObiceiAzi {
         )
 
         if numeNormalizat.contains("apa") || numeNormalizat.contains("hidrat") {
-            return Self(simbol: "drop.fill", culoare: .blue)
+            return Self(simbol: "drop.fill", familie: .hidratare)
         }
         if ["miscare", "sport", "alerg"].contains(where: { numeNormalizat.contains($0) }) {
-            return Self(simbol: "figure.run", culoare: .orange)
+            return Self(simbol: "figure.run", familie: .miscare)
         }
         if ["cit", "lect", "carte"].contains(where: { numeNormalizat.contains($0) }) {
-            return Self(simbol: "book.closed.fill", culoare: .green)
+            return Self(simbol: "book.closed.fill", familie: .citit)
         }
         if numeNormalizat.contains("medit") {
-            return Self(simbol: "brain.head.profile", culoare: .purple)
+            return Self(simbol: "brain.head.profile", familie: .meditatie)
         }
         if numeNormalizat.contains("somn") || numeNormalizat.contains("dormi") {
-            return Self(simbol: "moon.zzz.fill", culoare: .indigo)
+            return Self(simbol: "moon.zzz.fill", familie: .somn)
         }
         if numeNormalizat.contains("telefon") || numeNormalizat.contains("ecran") {
-            return Self(simbol: "hourglass", culoare: .teal)
+            return Self(simbol: "hourglass", familie: .telefon)
         }
-        return Self(simbol: "checklist", culoare: nil)
+        return Self(simbol: "checklist", familie: .generala)
     }
 }

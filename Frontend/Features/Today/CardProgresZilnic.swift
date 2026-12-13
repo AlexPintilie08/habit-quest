@@ -4,6 +4,8 @@ struct CardProgresZilnic: View {
     let obiceiuriCompletate: Int
     let totalObiceiuri: Int
     let dateDisponibile: Bool
+    var titlu = "Progresul de azi"
+    var mesajFaraObiceiuri = "Niciun obicei activ"
 
     @Environment(\.culoriHabitQuest) private var culori
     @Environment(\.accessibilityReduceMotion) private var reduceMiscarea
@@ -26,16 +28,16 @@ struct CardProgresZilnic: View {
 
     private var rezumat: String {
         guard dateDisponibile else { return "Progres indisponibil" }
-        guard totalObiceiuri > 0 else { return "Niciun obicei activ" }
-        guard totalObiceiuri != 1 else { return "\(completariValide) din 1 obicei completat" }
-        return "\(completariValide) din \(totalObiceiuri) obiceiuri completate"
+        guard totalObiceiuri > 0 else { return mesajFaraObiceiuri }
+        guard totalObiceiuri != 1 else { return "\(completariValide) din 1 obicei realizat" }
+        return "\(completariValide) din \(totalObiceiuri) obiceiuri realizate"
     }
 
     private var sumarVizibil: String {
         guard dateDisponibile else { return "Progres indisponibil" }
-        guard totalObiceiuri > 0 else { return "Niciun obicei activ" }
-        guard totalObiceiuri != 1 else { return "\(completariValide) din 1 obicei" }
-        return "\(completariValide) din \(totalObiceiuri) obiceiuri"
+        guard totalObiceiuri > 0 else { return mesajFaraObiceiuri }
+        guard totalObiceiuri != 1 else { return "\(completariValide) din 1 rezultat" }
+        return "\(completariValide) din \(totalObiceiuri) rezultate"
     }
 
     private var valoareAccesibila: String {
@@ -67,7 +69,7 @@ struct CardProgresZilnic: View {
                 .frame(width: dimensiuneInel, height: dimensiuneInel)
 
                 VStack(alignment: .leading, spacing: SpatiiHabitQuest.mic) {
-                    Text("Progresul de azi")
+                    Text(titlu)
                         .font(TipografieHabitQuest.accent)
                         .foregroundStyle(culori.textPrincipal)
 
@@ -80,7 +82,7 @@ struct CardProgresZilnic: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Progresul de azi")
+        .accessibilityLabel(titlu)
         .accessibilityValue(valoareAccesibila)
     }
 }

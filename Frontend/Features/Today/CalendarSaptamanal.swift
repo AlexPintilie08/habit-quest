@@ -9,17 +9,16 @@ struct ZiProgresSaptamanal: Identifiable {
 
 struct CalendarSaptamanal: View {
     let zile: [ZiProgresSaptamanal]
+    let ziCurenta: Date
+    let ziSelectata: Date
+    let selecteazaZiua: (Date) -> Void
+
     @Environment(\.culoriHabitQuest) private var culori
     @Environment(\.accessibilityReduceMotion) private var reduceMiscarea
     @AppStorage("animatiiActive") private var animatiiActive = true
-    @State private var ziSelectata: Date
 
     private let locale = Locale(identifier: "ro_RO")
-
-    init(zile: [ZiProgresSaptamanal], ziCurenta: Date) {
-        self.zile = zile
-        _ziSelectata = State(initialValue: Calendar.autoupdatingCurrent.startOfDay(for: ziCurenta))
-    }
+    private let calendar = Calendar.autoupdatingCurrent
 
     var body: some View {
         HStack(spacing: SpatiiHabitQuest.mic) {
@@ -30,26 +29,19 @@ struct CalendarSaptamanal: View {
         .padding(SpatiiHabitQuest.compact)
         .background(
             culori.suprafataSecundara,
-            in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+            in: RoundedRectangle(cornerRadius: RazeHabitQuest.suprafata, style: .continuous)
         )
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Calendar săptămânal")
-        .onChange(of: zile.first?.id) { _, _ in
-            if !zile.contains(where: { esteAceeasiZi($0.data, ca: ziSelectata) }) {
-                ziSelectata = zile.first(where: { Calendar.autoupdatingCurrent.isDateInToday($0.data) })?.data
-                    ?? zile.first?.data
-                    ?? ziSelectata
-            }
-        }
     }
 
     private func butonPentru(_ zi: ZiProgresSaptamanal) -> some View {
-        let esteSelectata = esteAceeasiZi(zi.data, ca: ziSelectata)
+        let esteSelectata = calendar.isDate(zi.data, inSameDayAs: ziSelectata)
+        let esteViitoare = calendar.startOfDay(for: zi.data) > calendar.startOfDay(for: ziCurenta)
 
         return Button {
-            withAnimation(animatiiActive && !reduceMiscarea ? MiscareHabitQuest.scurta : nil) {
-                ziSelectata = zi.data
-            }
+            // Păstrăm schimbarea de conținut instantanee; animăm doar indicatorul selectat.
+            selecteazaZiua(zi.data)
         } label: {
             VStack(spacing: SpatiiHabitQuest.mic) {
                 Text(ziScurta(zi.data))
@@ -64,15 +56,19 @@ struct CalendarSaptamanal: View {
             }
             .foregroundStyle(esteSelectata ? culori.textPeAccent : culori.textPrincipal)
             .frame(maxWidth: .infinity, minHeight: SpatiiHabitQuest.zonaInteractivaMinima)
-            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: RazeHabitQuest.control, style: .continuous))
             .background {
-                if esteSelectata {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(culori.actiune)
-                }
+                RoundedRectangle(cornerRadius: RazeHabitQuest.control, style: .continuous)
+                    .fill(esteSelectata ? culori.actiune : .clear)
+                    .animation(
+                        MiscareHabitQuest.permisa(animatiiActive, reduceMotion: reduceMiscarea),
+                        value: esteSelectata
+                    )
             }
+            .opacity(esteViitoare && !esteSelectata ? 0.48 : 1)
         }
         .buttonStyle(.plain)
+        .disabled(esteViitoare)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(etichetaPentru(zi.data))
         .accessibilityValue(valoareProgres(zi.numarCompletari))
@@ -85,7 +81,7 @@ struct CalendarSaptamanal: View {
         if zi.numarCompletari > 0 {
             Image(systemName: "checkmark.circle.fill")
                 .font(.system(size: 9, weight: .semibold))
-                .foregroundStyle(esteSelectata ? culori.textPeAccent : culori.progres)
+                .foregroundStyle(esteSelectata ? culori.textPeAccent : culori.succes)
         } else {
             Circle()
                 .fill(esteSelectata ? culori.textPeAccent.opacity(0.4) : culori.textSecundar.opacity(0.35))
@@ -93,12 +89,8 @@ struct CalendarSaptamanal: View {
         }
     }
 
-    private func esteAceeasiZi(_ primaData: Date, ca aDouaData: Date) -> Bool {
-        Calendar.autoupdatingCurrent.isDate(primaData, inSameDayAs: aDouaData)
-    }
-
     private func ziScurta(_ data: Date) -> String {
-        switch Calendar.autoupdatingCurrent.component(.weekday, from: data) {
+        switch calendar.component(.weekday, from: data) {
         case 1: "D"
         case 2: "L"
         case 3: "Ma"
@@ -117,9 +109,9 @@ struct CalendarSaptamanal: View {
 
     private func valoareProgres(_ numarCompletari: Int) -> String {
         switch numarCompletari {
-        case 0: "Niciun obicei completat"
-        case 1: "1 obicei completat"
-        default: "\(numarCompletari) obiceiuri completate"
+        case 0: "Niciun rezultat pozitiv înregistrat"
+        case 1: "1 obicei realizat sau evitat"
+        default: "\(numarCompletari) obiceiuri realizate sau evitate"
         }
     }
 }

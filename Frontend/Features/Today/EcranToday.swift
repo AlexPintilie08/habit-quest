@@ -14,6 +14,7 @@ struct EcranToday: View {
     @State private var prezintaFormular = false
     @State private var eroareAfisata: String?
     @State private var nivelNouAtins: Int?
+    @State private var dataSelectata = Calendar.autoupdatingCurrent.startOfDay(for: .now)
 
     init(
         gestionar: GestionarObiceiuri,
@@ -28,43 +29,67 @@ struct EcranToday: View {
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
-            let obiceiuriActive = gestionar.obiceiuriActive
-            let obiceiuriPozitive = obiceiuriActive.filter { $0.tip == .pozitiv }
-            let obiceiuriNegative = obiceiuriActive.filter { $0.tip == .negativ }
-            let ziAstazi = ZiCalendaristica(data: context.date, calendar: .autoupdatingCurrent)
-            let iduriCompletateAstazi = Set(
+            let calendar = Calendar.autoupdatingCurrent
+            let dataAstazi = calendar.startOfDay(for: context.date)
+            let dataZileiSelectate = calendar.startOfDay(for: dataSelectata)
+            let esteAstazi = calendar.isDate(dataZileiSelectate, inSameDayAs: dataAstazi)
+            let ziCalendaristicaAstazi = ZiCalendaristica(data: dataAstazi, calendar: calendar)
+            let ziSelectata = ZiCalendaristica(data: dataZileiSelectate, calendar: calendar)
+            let obiceiuriPentruZi = esteAstazi
+                ? gestionar.obiceiuriActive
+                : gestionar.stare.obiceiuri.filter {
+                    calendar.startOfDay(for: $0.dataCrearii) <= dataZileiSelectate
+                }
+            let obiceiuriPozitive = obiceiuriPentruZi.filter { $0.tip == .pozitiv }
+            let obiceiuriNegative = obiceiuriPentruZi.filter { $0.tip == .negativ }
+            let instantaneuSelectat = gestionar.instantaneu(pentru: ziSelectata)
+            let iduriCompletate = Set(
                 gestionar.stare.completari.lazy
-                    .filter { $0.zi == ziAstazi }
+                    .filter { $0.zi == ziSelectata }
                     .map(\.obiceiID)
             )
+            let rezultateInstantaneu = (instantaneuSelectat?.intrari ?? []).reduce(into: [UUID: RezultatObiceiZi]()) {
+                $0[$1.obiceiID] = $1.rezultat
+            }
             let obiceiuriCompletate = obiceiuriPozitive.filter {
-                iduriCompletateAstazi.contains($0.id)
+                iduriCompletate.contains($0.id) || rezultateInstantaneu[$0.id] == .completat
             }
             let iduriObiceiuriCompletate = Set(obiceiuriCompletate.map(\.id))
             let obiceiuriDeFacut = obiceiuriPozitive.filter {
                 !iduriObiceiuriCompletate.contains($0.id)
             }
-            let rezultateNegative = Dictionary(uniqueKeysWithValues: obiceiuriNegative.map {
-                ($0.id, gestionar.rezultatAstazi(pentru: $0.id))
-            })
+            let rezultateNegative = obiceiuriNegative.reduce(into: [UUID: RezultatObiceiZi]()) {
+                $0[$1.id] = rezultateInstantaneu[$1.id]
+                    ?? (esteAstazi ? gestionar.rezultatAstazi(pentru: $1.id) : .necunoscut)
+            }
             let progresRealizat = obiceiuriCompletate.count + rezultateNegative.values.filter { $0 == .evitat }.count
 
             VStack(alignment: .leading, spacing: 0) {
-                Text(dataAfisata(context.date))
-                    .font(TipografieHabitQuest.secundar)
-                    .foregroundStyle(culori.textSecundar)
-                    .padding(.horizontal, SpatiiHabitQuest.margineEcran)
-                    .padding(.top, SpatiiHabitQuest.compact)
-                    .padding(.bottom, SpatiiHabitQuest.normal)
+                VStack(alignment: .leading, spacing: SpatiiHabitQuest.mic) {
+                    Text(dataAfisata(dataZileiSelectate))
+                        .font(TipografieHabitQuest.secundar)
+                        .foregroundStyle(culori.textSecundar)
+
+                    if !esteAstazi {
+                        Label("Istoric · doar pentru consultare", systemImage: "clock")
+                            .font(TipografieHabitQuest.detaliu)
+                            .foregroundStyle(culori.textSecundar)
+                    }
+                }
+                .padding(.horizontal, SpatiiHabitQuest.margineEcran)
+                .padding(.top, SpatiiHabitQuest.compact)
+                .padding(.bottom, SpatiiHabitQuest.normal)
 
                 CalendarSaptamanal(
-                    zile: zileSaptamanale(pentru: context.date),
-                    ziCurenta: context.date
+                    zile: zileSaptamanale(pentru: dataAstazi),
+                    ziCurenta: dataAstazi,
+                    ziSelectata: dataZileiSelectate,
+                    selecteazaZiua: { dataSelectata = $0 }
                 )
                 .padding(.horizontal, SpatiiHabitQuest.margineEcran)
                 .padding(.bottom, SpatiiHabitQuest.normal)
 
-                if let misiuneAzi = progresie.misiuni.first(where: { $0.id.hasPrefix("zilnica-3-") }) {
+                if esteAstazi, let misiuneAzi = progresie.misiuni.first(where: { $0.id.hasPrefix("zilnica-3-") }) {
                     RandMisiuneProgresie(misiune: misiuneAzi) {
                         let nivelAnterior = progresie.raport.nivel
                         if progresie.revendicaMisiune(misiuneAzi.id) {
@@ -80,8 +105,10 @@ struct EcranToday: View {
 
                 CardProgresZilnic(
                     obiceiuriCompletate: progresRealizat,
-                    totalObiceiuri: obiceiuriActive.count,
-                    dateDisponibile: gestionar.poateModificaDatele
+                    totalObiceiuri: obiceiuriPentruZi.count,
+                    dateDisponibile: gestionar.poateModificaDatele,
+                    titlu: esteAstazi ? "Progresul de azi" : "Progresul zilei",
+                    mesajFaraObiceiuri: esteAstazi ? "Niciun obicei activ" : "Nicio activitate în această zi"
                 )
                 .padding(.horizontal, SpatiiHabitQuest.margineEcran)
                 .padding(.bottom, SpatiiHabitQuest.normal)
@@ -92,36 +119,60 @@ struct EcranToday: View {
                             mesaj: gestionar.mesajEroare,
                             reincearca: { gestionar.reincearcaIncarcarea() }
                         )
-                    } else if gestionar.obiceiuriActive.isEmpty {
-                        StareContinut("Niciun obicei pentru azi", pictograma: "checklist") {
-                            Button("Adaugă primul obicei", systemImage: "plus") {
-                                prezintaFormular = true
+                    } else if obiceiuriPentruZi.isEmpty {
+                        if esteAstazi {
+                            StareContinut("Niciun obicei pentru azi", pictograma: "checklist") {
+                                Button("Adaugă primul obicei", systemImage: "plus") {
+                                    prezintaFormular = true
+                                }
+                                .stilButonSecundarHabitQuest(culoare: culori.actiune)
                             }
-                            .buttonStyle(.bordered)
+                        } else {
+                            StareContinut(
+                                "Nicio activitate în această zi",
+                                pictograma: "calendar",
+                                mesaj: "Nu există obiceiuri sau înregistrări păstrate pentru data selectată."
+                            )
                         }
                     } else {
                         List {
                             if !obiceiuriPozitive.isEmpty {
-                                Section("De făcut (\(obiceiuriDeFacut.count))") {
-                                    ForEach(obiceiuriDeFacut) { obicei in
-                                        randObicei(obicei, esteCompletat: false)
+                                if esteAstazi {
+                                    Section("De făcut (\(obiceiuriDeFacut.count))") {
+                                        ForEach(obiceiuriDeFacut) { obicei in
+                                            randObicei(obicei, esteCompletat: false, dataSelectata: dataZileiSelectate, esteEditabil: true)
+                                        }
                                     }
-                                }
 
-                                Section("Completate (\(obiceiuriCompletate.count))") {
-                                    ForEach(obiceiuriCompletate) { obicei in
-                                        randObicei(obicei, esteCompletat: true)
+                                    Section("Completate (\(obiceiuriCompletate.count))") {
+                                        ForEach(obiceiuriCompletate) { obicei in
+                                            randObicei(obicei, esteCompletat: true, dataSelectata: dataZileiSelectate, esteEditabil: true)
+                                        }
+                                    }
+                                } else {
+                                    Section("Completate (\(obiceiuriCompletate.count))") {
+                                        ForEach(obiceiuriCompletate) { obicei in
+                                            randObicei(obicei, esteCompletat: true, dataSelectata: dataZileiSelectate, esteEditabil: false)
+                                        }
+                                    }
+
+                                    Section("Necompletate (\(obiceiuriDeFacut.count))") {
+                                        ForEach(obiceiuriDeFacut) { obicei in
+                                            randObicei(obicei, esteCompletat: false, dataSelectata: dataZileiSelectate, esteEditabil: false)
+                                        }
                                     }
                                 }
                             }
 
                             if !obiceiuriNegative.isEmpty {
-                                Section("De evitat (\(obiceiuriNegative.count))") {
+                                Section(esteAstazi ? "De evitat (\(obiceiuriNegative.count))" : "Rezultate înregistrate (\(obiceiuriNegative.count))") {
                                     ForEach(obiceiuriNegative) { obicei in
                                         randObicei(
                                             obicei,
                                             esteCompletat: false,
-                                            rezultatZi: rezultateNegative[obicei.id] ?? .inAsteptare
+                                            dataSelectata: dataZileiSelectate,
+                                            esteEditabil: esteAstazi,
+                                            rezultatZi: rezultateNegative[obicei.id] ?? .necunoscut
                                         )
                                     }
                                 }
@@ -131,7 +182,7 @@ struct EcranToday: View {
                         .listRowSpacing(SpatiiHabitQuest.compact)
                         .fundalListaHabitQuest()
                         .safeAreaInset(edge: .bottom, spacing: 0) {
-                            if gestionar.poateModificaDatele {
+                            if gestionar.poateModificaDatele && esteAstazi {
                                 butonAdaugaObicei
                                     .padding(.top, SpatiiHabitQuest.compact)
                                     .padding(.bottom, SpatiiHabitQuest.mic)
@@ -143,7 +194,10 @@ struct EcranToday: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .background(culori.fundalPrincipal)
-            .onChange(of: ziAstazi) { _, _ in
+            .onChange(of: ziCalendaristicaAstazi) { ziVeche, ziNoua in
+                if let dataVeche = ziVeche.data(in: calendar), calendar.isDate(dataSelectata, inSameDayAs: dataVeche) {
+                    dataSelectata = ziNoua.data(in: calendar) ?? dataAstazi
+                }
                 gestionar.finalizeazaZileAnterioare(panaLa: context.date)
                 progresie.reconciliaza(cu: gestionar.stare, la: context.date)
             }
@@ -187,15 +241,19 @@ struct EcranToday: View {
     private func randObicei(
         _ obicei: Obicei,
         esteCompletat: Bool,
+        dataSelectata: Date,
+        esteEditabil: Bool,
         rezultatZi: RezultatObiceiZi = .inAsteptare
     ) -> some View {
         return RandObiceiAzi(
             obicei: obicei,
             gestionar: gestionar,
             esteCompletat: esteCompletat,
+            dataSelectata: dataSelectata,
+            esteEditabil: esteEditabil,
             actiuneCompletare: { gestioneazaCompletarea(obicei, esteCompletat: esteCompletat) },
             rezultatZi: rezultatZi,
-            progres: progresie.progresExperientaObiceiuri.first { $0.obiceiID == obicei.id },
+            progres: esteEditabil ? progresie.progresExperientaObiceiuri.first { $0.obiceiID == obicei.id } : nil,
             actiuneRezultat: { gestioneazaRezultatul($0, pentru: obicei) }
         )
     }
@@ -210,9 +268,7 @@ struct EcranToday: View {
                     .font(.title2.weight(.semibold))
                     .frame(width: 56, height: 56)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-            .tint(culori.actiune)
+            .stilButonPrincipalHabitQuest(culoare: culori.actiune)
             .clipShape(Circle())
             .accessibilityLabel("Adaugă obicei")
             .accessibilityIdentifier("adauga-obicei")
@@ -295,9 +351,14 @@ struct EcranToday: View {
 
         let stare = gestionar.stare
         let iduriObiceiuri = Set(stare.obiceiuri.map(\.id))
-        var completariPeZi: [ZiCalendaristica: Int] = [:]
+        var obiceiuriRealizatePeZi: [ZiCalendaristica: Set<UUID>] = [:]
         for completare in stare.completari where iduriObiceiuri.contains(completare.obiceiID) {
-            completariPeZi[completare.zi, default: 0] += 1
+            obiceiuriRealizatePeZi[completare.zi, default: []].insert(completare.obiceiID)
+        }
+        for instantaneu in stare.instantaneeZilnice {
+            for intrare in instantaneu.intrari where intrare.rezultat == .evitat {
+                obiceiuriRealizatePeZi[instantaneu.zi, default: []].insert(intrare.obiceiID)
+            }
         }
 
         return (0..<7).compactMap { index in
@@ -306,7 +367,7 @@ struct EcranToday: View {
             }
 
             let zi = ZiCalendaristica(data: data, calendar: calendar)
-            return ZiProgresSaptamanal(data: data, numarCompletari: completariPeZi[zi, default: 0])
+            return ZiProgresSaptamanal(data: data, numarCompletari: obiceiuriRealizatePeZi[zi, default: []].count)
         }
     }
 }
