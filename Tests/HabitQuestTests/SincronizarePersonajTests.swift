@@ -379,4 +379,71 @@ final class SincronizarePersonajTests: XCTestCase {
         let catalog = try decode(RandCatalogCosmeticRemote.self, #"{"item_code":"sabie_fier","slot":"armaPrincipala"}"#)
         XCTAssertEqual(catalog.slot, "armaPrincipala")
     }
+
+    func testDateleCloudSuntConvertiteInModeleleHabitEngineSiRevizii() throws {
+        let utilizatorID = try XCTUnwrap(UUID(uuidString: "B9000000-0000-4000-8000-000000000009"))
+        let obiceiID = try XCTUnwrap(UUID(uuidString: "A9000000-0000-4000-8000-000000000009"))
+        let instantaneuID = try XCTUnwrap(UUID(uuidString: "C9000000-0000-4000-8000-000000000009"))
+        let obicei = RandObiceiRemote(
+            id: obiceiID, nume: "Citit", tip: "pozitiv", dificultate: "mediu", categorie: "invatare",
+            obiectiv: 15, unitate: "minute", frecventa: "zilnica", tintaSaptamanala: nil,
+            dataCrearii: "2026-12-01T10:00:00Z", arhivatLa: nil, stersLa: nil, revizie: 4
+        )
+        let completare = RandCompletareRemote(
+            obiceiID: obiceiID, zi: "2026-12-12", rezultat: "completed", stearsaLa: nil, revizie: 5
+        )
+        let instantaneu = RandInstantaneuRemote(
+            id: instantaneuID, zi: "2026-12-12", esteFinalizat: true, stersLa: nil, revizie: 6
+        )
+        let intrare = RandIntrareInstantaneuRemote(
+            idInstantaneu: instantaneuID, obiceiID: obiceiID, nume: "Citit", tip: "pozitiv",
+            obiectiv: 15, unitate: "minute", frecventa: "zilnica", tintaSaptamanala: nil,
+            rezultat: "completat", rezultatSaptamanal: "completat"
+        )
+        let cladire = RandCladireRemote(
+            obiceiID: obiceiID, tip: "biblioteca", x: 0.25, y: 0.75, revizie: 7
+        )
+        let profil = RandProfilRemote(numeAfisat: "Alex", revizie: 8)
+        let preferinte = RandPreferinteRemote(
+            tema: "forest", modAspect: "dark", accent: "petrol", sunete: true,
+            haptice: false, animatii: true, mementoActiv: true, mementoMinute: 480, revizie: 9
+        )
+        let inventar = RandInventarCosmeticRemote(identificatorObiect: "sabie_fier")
+        let catalog = RandCatalogCosmeticRemote(identificatorObiect: "sabie_fier", slot: "armaPrincipala")
+
+        let cloud = try DateCloud(
+            obiceiuri: [obicei], completari: [completare], instantanee: [instantaneu], intrari: [intrare],
+            cladiri: [cladire], profiluri: [profil], preferinte: [preferinte], personaje: [],
+            echipamente: [], inventar: [inventar], catalog: [catalog], utilizatorID: utilizatorID
+        )
+
+        XCTAssertEqual(cloud.stare.obiceiuri.first?.id, obiceiID)
+        XCTAssertEqual(cloud.stare.obiceiuri.first?.frecventa, .zilnica)
+        XCTAssertEqual(cloud.stare.completari.first?.zi.id, "1-2026-12-12")
+        XCTAssertEqual(cloud.stare.instantaneeZilnice.first?.intrari.first?.rezultat, .completat)
+        XCTAssertEqual(cloud.stare.pozitiiCladiri.first?.tipCladire, .biblioteca)
+        XCTAssertEqual(cloud.preferinte.numeProfil, "Alex")
+        XCTAssertEqual(cloud.preferinte.tema, .forest)
+        XCTAssertEqual(cloud.preferinte.modAspect, .dark)
+        XCTAssertEqual(cloud.reviziile["habit:\(obiceiID.uuidString)"], 4)
+        XCTAssertEqual(cloud.reviziile["completion:\(obiceiID.uuidString):2026-12-12"], 5)
+        XCTAssertEqual(cloud.reviziile["profile:\(utilizatorID.uuidString.lowercased())"], 8)
+        XCTAssertEqual(cloud.coduriDetinute, ["sabie_fier"])
+        XCTAssertEqual(cloud.sloturiCatalog["sabie_fier"], "armaPrincipala")
+        XCTAssertTrue(cloud.areDateAplicatie)
+    }
+
+    func testMapareaDateCloudRespingeTipuriNecunoscute() throws {
+        let obicei = RandObiceiRemote(
+            id: UUID(), nume: "Citit", tip: "positive", dificultate: nil, categorie: nil,
+            obiectiv: 15, unitate: "minute", frecventa: "zilnica", tintaSaptamanala: nil,
+            dataCrearii: "2026-12-01T10:00:00Z", arhivatLa: nil, stersLa: nil, revizie: 1
+        )
+
+        XCTAssertThrowsError(try DateCloud(
+            obiceiuri: [obicei], completari: [], instantanee: [], intrari: [], cladiri: [],
+            profiluri: [], preferinte: [], personaje: [], echipamente: [], inventar: [], catalog: [],
+            utilizatorID: UUID()
+        ))
+    }
 }
