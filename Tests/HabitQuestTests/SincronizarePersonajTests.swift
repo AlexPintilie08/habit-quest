@@ -309,4 +309,74 @@ final class SincronizarePersonajTests: XCTestCase {
             XCTAssertNoThrow(try JSONDecoder().decode(OperatieSincronizare.self, from: dateCodificate))
         }
     }
+
+    func testRandurileCloudDecodeazaNumeleCampurilorSupabase() throws {
+        func decode<T: Decodable>(_ type: T.Type, _ json: String) throws -> T {
+            try JSONDecoder().decode(type, from: Data(json.utf8))
+        }
+
+        let id = "A9000000-0000-4000-8000-000000000009"
+        let habit = try decode(
+            RandObiceiRemote.self,
+            #"{"id":"\#(id)","name":"Citit","habit_type":"pozitiv","difficulty":"mediu","category":"invatare","goal_value":15,"goal_unit":"minute","frequency_type":"zilnica","weekly_target":5,"created_at":"2026-12-01T10:00:00Z","revision":4}"#
+        )
+        XCTAssertEqual(habit.nume, "Citit")
+        XCTAssertEqual(habit.tintaSaptamanala, 5)
+        XCTAssertEqual(habit.revizie, 4)
+
+        let completion = try decode(
+            RandCompletareRemote.self,
+            #"{"habit_id":"\#(id)","completed_on":"2026-12-12","outcome":"completed","revision":5}"#
+        )
+        XCTAssertEqual(completion.obiceiID.uuidString, id)
+        XCTAssertEqual(completion.rezultat, "completed")
+
+        let snapshot = try decode(
+            RandInstantaneuRemote.self,
+            #"{"id":"B9000000-0000-4000-8000-000000000009","snapshot_date":"2026-12-12","is_finalized":true,"revision":6}"#
+        )
+        XCTAssertTrue(snapshot.esteFinalizat)
+        XCTAssertEqual(snapshot.revizie, 6)
+
+        let entry = try decode(
+            RandIntrareInstantaneuRemote.self,
+            #"{"snapshot_id":"B9000000-0000-4000-8000-000000000009","habit_id":"\#(id)","habit_name":"Citit","daily_result":"completat","weekly_result":"completat"}"#
+        )
+        XCTAssertEqual(entry.idInstantaneu.uuidString, "B9000000-0000-4000-8000-000000000009")
+        XCTAssertEqual(entry.rezultat, "completat")
+
+        let building = try decode(
+            RandCladireRemote.self,
+            #"{"habit_id":"\#(id)","building_type":"biblioteca","position_x":0.25,"position_y":0.75,"revision":7}"#
+        )
+        XCTAssertEqual(building.x, 0.25)
+        XCTAssertEqual(building.tip, "biblioteca")
+
+        let profile = try decode(RandProfilRemote.self, #"{"display_name":"Alex","revision":8}"#)
+        XCTAssertEqual(profile.numeAfisat, "Alex")
+
+        let preferences = try decode(
+            RandPreferinteRemote.self,
+            #"{"theme":"forest","appearance_mode":"dark","accent":"verde","sounds_enabled":true,"haptics_enabled":false,"animations_enabled":true,"daily_reminder_enabled":true,"daily_reminder_minute":480,"revision":9}"#
+        )
+        XCTAssertEqual(preferences.modAspect, "dark")
+        XCTAssertEqual(preferences.mementoMinute, 480)
+
+        let character = try decode(
+            RandPersonajRemote.self,
+            #"{"display_name":"Erou","character_class":"mag","gender":"feminin","appearance":{"id":"\#(id)"},"revision":10}"#
+        )
+        XCTAssertEqual(character.nume, "Erou")
+        XCTAssertEqual(character.appearance?.identificator, id)
+
+        let equipment = try decode(RandEchipamentRemote.self, #"{"slot":"armaPrincipala","item_code":"sabie_fier","revision":11}"#)
+        XCTAssertEqual(equipment.identificatorObiect, "sabie_fier")
+        XCTAssertEqual(equipment.revizie, 11)
+
+        let inventory = try decode(RandInventarCosmeticRemote.self, #"{"item_code":"sabie_fier"}"#)
+        XCTAssertEqual(inventory.identificatorObiect, "sabie_fier")
+
+        let catalog = try decode(RandCatalogCosmeticRemote.self, #"{"item_code":"sabie_fier","slot":"armaPrincipala"}"#)
+        XCTAssertEqual(catalog.slot, "armaPrincipala")
+    }
 }
