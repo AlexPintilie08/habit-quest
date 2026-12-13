@@ -129,6 +129,26 @@ struct CuloriHabitQuest: Equatable {
     var avertisment: Color { adaptiv(0x8A4F08, 0xD4AF73, 0x653805, 0xFFE0A6) }
     var eroare: Color { adaptiv(0x9E3637, 0xE9A0A1, 0x761D28, 0xFFCAD0) }
 
+    var succes: Color { progres }
+    var informatie: Color { actiune }
+    var separator: Color { textSecundar.opacity(contrastCrescut ? 0.52 : 0.24) }
+    var accentSubtil: Color { actiune.opacity(intunecat ? 0.18 : 0.10) }
+    var suprafataSelectata: Color { suprafataAlternativa }
+
+    func culoarePentru(_ familie: FamilieCuloareObicei) -> Color {
+        let valori: (light: UInt32, dark: UInt32, lightHigh: UInt32, darkHigh: UInt32)
+        switch familie {
+        case .hidratare: valori = (0x246C99, 0x8CC8E8, 0x164F75, 0xB9E8FA)
+        case .miscare: valori = (0xA45037, 0xE5A28D, 0x713421, 0xFFD0C0)
+        case .citit: valori = (0x39734B, 0xA0C9A7, 0x245436, 0xCAE8CD)
+        case .meditatie: valori = (0x71579A, 0xC2A8EA, 0x503B78, 0xE1D2F8)
+        case .somn: valori = (0x59679A, 0xA9B6E4, 0x3D4B7C, 0xD3DBFF)
+        case .telefon: valori = (0x35736B, 0x8BC7BC, 0x24564F, 0xB8E8DF)
+        case .generala: valori = (0x53616A, 0xB4BAC1, 0x37434B, 0xDCE2E7)
+        }
+        return adaptiv(valori.light, valori.dark, valori.lightHigh, valori.darkHigh)
+    }
+
     private func adaptiv(_ light: UInt32, _ dark: UInt32, _ lightCrescut: UInt32, _ darkCrescut: UInt32) -> Color {
         if contrastCrescut {
             return culoare(intunecat ? darkCrescut : lightCrescut)
@@ -169,6 +189,7 @@ extension View {
 }
 
 enum TipografieHabitQuest {
+    static let afisaj = Font.largeTitle.weight(.bold)
     static let titluMare = Font.largeTitle.bold()
     static let titlu = Font.title2.bold()
     static let subtitlu = Font.title3
@@ -176,19 +197,45 @@ enum TipografieHabitQuest {
     static let corp = Font.body
     static let secundar = Font.subheadline
     static let detaliu = Font.caption
+    static let nota = Font.footnote
 }
 
 enum SpatiiHabitQuest {
+    static let nimic: CGFloat = 0
     static let mic: CGFloat = 4
     static let compact: CGFloat = 8
     static let normal: CGFloat = 12
     static let sectiune: CGFloat = 16
+    static let larg: CGFloat = 20
     static let margineEcran: CGFloat = 24
     static let zonaInteractivaMinima: CGFloat = 44
 }
 
+enum RazeHabitQuest {
+    static let control: CGFloat = 10
+    static let suprafata: CGFloat = 16
+    static let grup: CGFloat = 20
+    static let capsula: CGFloat = 999
+}
+
+enum FamilieCuloareObicei {
+    case hidratare
+    case miscare
+    case citit
+    case meditatie
+    case somn
+    case telefon
+    case generala
+}
+
 enum MiscareHabitQuest {
     static let scurta = Animation.easeInOut(duration: 0.22)
+    static let selectie = Animation.easeInOut(duration: 0.16)
+    static let feedback = Animation.spring(response: 0.28, dampingFraction: 0.86)
+
+    static func permisa(_ animatiiActive: Bool, reduceMotion: Bool) -> Animation? {
+        animatiiActive && !reduceMotion ? scurta : nil
+    }
 }
 
 enum FeedbackHabitQuest {
