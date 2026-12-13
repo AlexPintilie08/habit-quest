@@ -134,6 +134,7 @@ struct CuloriHabitQuest: Equatable {
     var separator: Color { textSecundar.opacity(contrastCrescut ? 0.52 : 0.24) }
     var accentSubtil: Color { actiune.opacity(intunecat ? 0.18 : 0.10) }
     var suprafataSelectata: Color { suprafataAlternativa }
+    var umbraControlPlutitor: Color { Color.black.opacity(intunecat ? 0.24 : 0.10) }
 
     func culoarePentru(_ familie: FamilieCuloareObicei) -> Color {
         let valori: (light: UInt32, dark: UInt32, lightHigh: UInt32, darkHigh: UInt32)
@@ -216,6 +217,11 @@ enum RazeHabitQuest {
     static let suprafata: CGFloat = 16
     static let grup: CGFloat = 20
     static let capsula: CGFloat = 999
+}
+
+enum ElevatieHabitQuest {
+    static let razaUmbraControlPlutitor: CGFloat = 4
+    static let deplasareYControlPlutitor: CGFloat = 2
 }
 
 enum FamilieCuloareObicei {

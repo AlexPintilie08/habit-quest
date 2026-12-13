@@ -270,6 +270,11 @@ struct EcranToday: View {
             }
             .stilButonPrincipalHabitQuest(culoare: culori.actiune)
             .clipShape(Circle())
+            .shadow(
+                color: culori.umbraControlPlutitor,
+                radius: ElevatieHabitQuest.razaUmbraControlPlutitor,
+                y: ElevatieHabitQuest.deplasareYControlPlutitor
+            )
             .accessibilityLabel("Adaugă obicei")
             .accessibilityIdentifier("adauga-obicei")
         }
