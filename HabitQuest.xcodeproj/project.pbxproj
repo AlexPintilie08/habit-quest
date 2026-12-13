@@ -63,6 +63,7 @@
 		F3000000000000000000000A = {isa = PBXBuildFile; fileRef = F3000000000000000000000C; };
 		F40000000000000000000001 = {isa = PBXBuildFile; fileRef = F40000000000000000000004; };
 		F40000000000000000000002 = {isa = PBXBuildFile; fileRef = F40000000000000000000005; };
+		F40000000000000000000003 = {isa = PBXBuildFile; fileRef = F40000000000000000000006; };
 		000000000000000000000103 = {isa = PBXBuildFile; fileRef = 000000000000000000000104; };
 		000000000000000000000108 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MaparePersonajSincronizare.swift; sourceTree = "<group>"; };
 		000000000000000000000109 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SincronizarePersonajTests.swift; sourceTree = "<group>"; };
@@ -126,6 +127,7 @@
 		000000000000000000000100 = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Supabase.example.xcconfig; sourceTree = "<group>"; };
 		000000000000000000000102 = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		000000000000000000000104 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SincronizareSupabase.swift; sourceTree = "<group>"; };
+		F40000000000000000000006 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComponenteSetari.swift; sourceTree = "<group>"; };
 		F40000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TraseuJourney.swift; sourceTree = "<group>"; };
 		F40000000000000000000004 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComponenteStare.swift; sourceTree = "<group>"; };
 		F20000000000000000000019 /* deploy.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = deploy.sh; sourceTree = "<group>"; };
@@ -308,6 +310,7 @@
 				000000000000000000000071,
 				000000000000000000000073,
 				000000000000000000000075,
+				F40000000000000000000006,
 			);
 			path = Settings;
 			sourceTree = "<group>";
@@ -540,6 +543,7 @@
 				000000000000000000000068,
 				F40000000000000000000001,
 				F40000000000000000000002,
+				F40000000000000000000003,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
