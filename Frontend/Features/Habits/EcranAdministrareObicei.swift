@@ -1,6 +1,13 @@
 import MotorObiceiuri
 import SwiftUI
 
+private struct RezultatIstoricObicei: Identifiable {
+    let zi: ZiCalendaristica
+    let rezultat: RezultatObiceiZi
+
+    var id: String { "\(zi.id)-\(rezultat.rawValue)" }
+}
+
 struct EcranDetaliiObicei: View {
     let gestionar: GestionarObiceiuri
     let obiceiID: UUID
@@ -17,7 +24,31 @@ struct EcranDetaliiObicei: View {
     }
 
     private var completari: [CompletareObicei] {
-        gestionar.completari(pentru: obiceiID)
+        gestionar.completari(pentru: obiceiID).sorted { $0.zi.id > $1.zi.id }
+    }
+
+    private var progresHabit: ProgresExperientaObicei? {
+        MotorExperientaObiceiuri.calculeaza(din: gestionar.stare)
+            .first { $0.obiceiID == obiceiID }
+    }
+
+    private var istoricRezultate: [RezultatIstoricObicei] {
+        gestionar.stare.instantaneeZilnice.compactMap { instantaneu in
+            guard let rezultat = instantaneu.intrari.first(where: { $0.obiceiID == obiceiID })?.rezultat,
+                  [.evitat, .abatere, .ratat, .pauza].contains(rezultat) else {
+                return nil
+            }
+            return RezultatIstoricObicei(zi: instantaneu.zi, rezultat: rezultat)
+        }
+        .sorted { $0.zi.id > $1.zi.id }
+    }
+
+    private var numarCompletariNegative: Int {
+        istoricRezultate.filter { $0.rezultat == .evitat }.count
+    }
+
+    private var numarAbateri: Int {
+        istoricRezultate.filter { $0.rezultat == .abatere }.count
     }
 
     var body: some View {
@@ -120,7 +151,12 @@ struct EcranDetaliiObicei: View {
             .listRowBackground(culori.suprafataSecundara)
 
             Section("Progres") {
-                LabeledContent("Completări totale", value: "\(completari.count)")
+                if obicei.tip == .pozitiv {
+                    LabeledContent("Completări totale", value: "\(completari.count)")
+                } else {
+                    LabeledContent("Evitări înregistrate", value: "\(numarCompletariNegative)")
+                    LabeledContent("Abateri înregistrate", value: "\(numarAbateri)")
+                }
 
                 if case let .saptamanala(sesiuniTinta) = obicei.frecventa {
                     LabeledContent(
@@ -131,23 +167,55 @@ struct EcranDetaliiObicei: View {
             }
             .listRowBackground(culori.suprafataSecundara)
 
-            Section("Completări") {
-                if completari.isEmpty {
-                    Text("Nu există completări încă.")
+            Section("Experiență") {
+                if let progresHabit {
+                    LabeledContent("Habit XP", value: "\(progresHabit.experientaHabit)")
+                    LabeledContent("Nivelul obiceiului", value: "Nivel \(progresHabit.nivel)")
+                    if progresHabit.pragUrmator != nil {
+                        IndicatorProgresHabitQuest(
+                            valoare: progresHabit.progresUrmator,
+                            titluAccesibil: "Progres spre nivelul următor pentru \(obicei.nume)",
+                            valoareAccesibila: "\(progresHabit.perioadeReusite) perioade reușite; pragul următor este \(progresHabit.pragUrmator ?? 0)"
+                        )
+                    }
+                    Text("Habit XP urmărește consecvența acestui obicei. Character XP se acordă separat la pragurile de progres.")
                         .foregroundStyle(culori.textSecundar)
                 } else {
-                    ForEach(completari) { completare in
-                        Label {
-                            Text(denumireData(completare.zi))
-                        } icon: {
-                            Image(systemName: "checkmark.circle")
-                                .foregroundStyle(culori.progres)
+                    Text("Experiența acestui obicei nu este disponibilă.")
+                        .foregroundStyle(culori.textSecundar)
+                }
+            }
+            .listRowBackground(culori.suprafataSecundara)
+
+            Section("Istoric") {
+                if obicei.tip == .pozitiv {
+                    if completari.isEmpty {
+                        Text("Nu există completări încă.")
+                            .foregroundStyle(culori.textSecundar)
+                    } else {
+                        DisclosureGroup("Completări (\(completari.count))") {
+                            ForEach(completari) { completare in
+                                Label(denumireData(completare.zi), systemImage: "checkmark.circle.fill")
+                                    .foregroundStyle(culori.succes)
+                            }
+                        }
+                    }
+                } else if istoricRezultate.isEmpty {
+                    Text("Nu există rezultate înregistrate încă.")
+                        .foregroundStyle(culori.textSecundar)
+                } else {
+                    DisclosureGroup("Rezultate (\(istoricRezultate.count))") {
+                        ForEach(istoricRezultate) { inregistrare in
+                            Label(
+                                "\(denumireData(inregistrare.zi)) · \(descriereRezultat(inregistrare.rezultat))",
+                                systemImage: simbolRezultat(inregistrare.rezultat)
+                            )
+                            .foregroundStyle(culoareRezultat(inregistrare.rezultat))
                         }
                     }
                 }
             }
             .listRowBackground(culori.suprafataSecundara)
-
         }
         .fundalListaHabitQuest()
     }
@@ -174,6 +242,35 @@ struct EcranDetaliiObicei: View {
                 .month(.wide)
                 .year()
         ).localizedCapitalized
+    }
+
+    private func descriereRezultat(_ rezultat: RezultatObiceiZi) -> String {
+        switch rezultat {
+        case .evitat: "evitat"
+        case .abatere: "abatere"
+        case .ratat: "neîndeplinit"
+        case .pauza: "pauză"
+        default: "înregistrat"
+        }
+    }
+
+    private func simbolRezultat(_ rezultat: RezultatObiceiZi) -> String {
+        switch rezultat {
+        case .evitat: "checkmark.circle.fill"
+        case .abatere: "arrow.uturn.backward.circle.fill"
+        case .ratat: "xmark.circle.fill"
+        case .pauza: "pause.circle.fill"
+        default: "circle"
+        }
+    }
+
+    private func culoareRezultat(_ rezultat: RezultatObiceiZi) -> Color {
+        switch rezultat {
+        case .evitat: culori.succes
+        case .abatere, .ratat: culori.avertisment
+        case .pauza: culori.informatie
+        default: culori.textSecundar
+        }
     }
 
     private func seteazaArhivarea(_ esteActiv: Bool) {
