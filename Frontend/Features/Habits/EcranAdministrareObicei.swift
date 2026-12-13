@@ -23,7 +23,10 @@ struct EcranDetaliiObicei: View {
     var body: some View {
         Group {
             if !gestionar.poateModificaDatele {
-                StareDateObiceiuri(gestionar: gestionar)
+                StareDateObiceiuri(
+                    mesaj: gestionar.mesajEroare,
+                    reincearca: { gestionar.reincearcaIncarcarea() }
+                )
             } else if let obicei {
                 formular(obicei)
             } else {
@@ -218,7 +221,10 @@ struct EcranObiceiuriArhivate: View {
     var body: some View {
         Group {
             if !gestionar.poateModificaDatele {
-                StareDateObiceiuri(gestionar: gestionar)
+                StareDateObiceiuri(
+                    mesaj: gestionar.mesajEroare,
+                    reincearca: { gestionar.reincearcaIncarcarea() }
+                )
             } else if gestionar.obiceiuriArhivate.isEmpty {
                 StareContinut("Niciun obicei arhivat", pictograma: "archivebox")
             } else {

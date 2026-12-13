@@ -61,6 +61,7 @@
 		F30000000000000000000007 = {isa = PBXBuildFile; fileRef = F30000000000000000000008; };
 		F30000000000000000000009 = {isa = PBXBuildFile; fileRef = F3000000000000000000000B; };
 		F3000000000000000000000A = {isa = PBXBuildFile; fileRef = F3000000000000000000000C; };
+		F40000000000000000000001 = {isa = PBXBuildFile; fileRef = F40000000000000000000004; };
 		000000000000000000000103 = {isa = PBXBuildFile; fileRef = 000000000000000000000104; };
 		000000000000000000000108 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MaparePersonajSincronizare.swift; sourceTree = "<group>"; };
 		000000000000000000000109 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SincronizarePersonajTests.swift; sourceTree = "<group>"; };
@@ -124,6 +125,7 @@
 		000000000000000000000100 = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Supabase.example.xcconfig; sourceTree = "<group>"; };
 		000000000000000000000102 = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		000000000000000000000104 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SincronizareSupabase.swift; sourceTree = "<group>"; };
+		F40000000000000000000004 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComponenteStare.swift; sourceTree = "<group>"; };
 		F20000000000000000000019 /* deploy.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = deploy.sh; sourceTree = "<group>"; };
 		000000000000000000000005 = {
 			isa = PBXFileReference;
@@ -218,6 +220,7 @@
 			children = (
 				F20000000000000000000004,
 				000000000000000000000085,
+				F40000000000000000000004,
 			);
 			path = Components;
 			sourceTree = "<group>";
@@ -532,6 +535,7 @@
 				000000000000000000000093,
 				000000000000000000000065,
 				000000000000000000000068,
+				F40000000000000000000001,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

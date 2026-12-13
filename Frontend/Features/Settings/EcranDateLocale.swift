@@ -20,7 +20,10 @@ struct EcranDateLocale: View {
             if gestionar.poateModificaDatele {
                 formular
             } else {
-                StareDateObiceiuri(gestionar: gestionar)
+                StareDateObiceiuri(
+                    mesaj: gestionar.mesajEroare,
+                    reincearca: { gestionar.reincearcaIncarcarea() }
+                )
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(culori.fundalPrincipal)
             }
