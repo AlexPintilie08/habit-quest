@@ -67,6 +67,88 @@ struct StareDateObiceiuri: View {
     }
 }
 
+struct SuprafataHabitQuest<Continut: View>: View {
+    @Environment(\.culoriHabitQuest) private var culori
+
+    var culoare: Color?
+    var raza: CGFloat
+    var spatiere: CGFloat
+    let continut: Continut
+
+    init(
+        culoare: Color? = nil,
+        raza: CGFloat = RazeHabitQuest.suprafata,
+        spatiere: CGFloat = SpatiiHabitQuest.sectiune,
+        @ViewBuilder continut: () -> Continut
+    ) {
+        self.culoare = culoare
+        self.raza = raza
+        self.spatiere = spatiere
+        self.continut = continut()
+    }
+
+    var body: some View {
+        continut
+            .padding(spatiere)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                culoare ?? culori.suprafataSecundara,
+                in: RoundedRectangle(cornerRadius: raza, style: .continuous)
+            )
+    }
+}
+
+struct AntetSectiuneHabitQuest<Actiune: View>: View {
+    @Environment(\.culoriHabitQuest) private var culori
+
+    let titlu: LocalizedStringKey
+    let numar: Int?
+    let actiune: Actiune
+
+    init(
+        _ titlu: LocalizedStringKey,
+        numar: Int? = nil,
+        @ViewBuilder actiune: () -> Actiune = { EmptyView() }
+    ) {
+        self.titlu = titlu
+        self.numar = numar
+        self.actiune = actiune()
+    }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: SpatiiHabitQuest.normal) {
+            HStack(spacing: SpatiiHabitQuest.compact) {
+                Text(titlu)
+                    .font(TipografieHabitQuest.accent)
+                if let numar {
+                    Text(numar, format: .number)
+                        .font(TipografieHabitQuest.secundar.monospacedDigit())
+                        .foregroundStyle(culori.textSecundar)
+                }
+            }
+            .foregroundStyle(culori.textPrincipal)
+            .accessibilityAddTraits(.isHeader)
+
+            Spacer(minLength: SpatiiHabitQuest.compact)
+            actiune
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+extension View {
+    func stilButonPrincipalHabitQuest(culoare: Color) -> some View {
+        buttonStyle(.borderedProminent)
+            .tint(culoare)
+            .controlSize(.large)
+    }
+
+    func stilButonSecundarHabitQuest(culoare: Color) -> some View {
+        buttonStyle(.bordered)
+            .tint(culoare)
+    }
+}
+
 extension View {
     func alertaOperatie(_ titlu: LocalizedStringKey, mesaj: Binding<String?>) -> some View {
         alert(titlu, isPresented: Binding(

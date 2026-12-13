@@ -1,6 +1,30 @@
 import MotorObiceiuri
 import SwiftUI
 
+struct IndicatorProgresHabitQuest: View {
+    let valoare: Double
+    var total: Double = 1
+    let titluAccesibil: String
+    let valoareAccesibila: String
+
+    @Environment(\.culoriHabitQuest) private var culori
+    @Environment(\.accessibilityReduceMotion) private var reduceMiscarea
+    @AppStorage("animatiiActive") private var animatiiActive = true
+
+    private var progresSigur: Double {
+        guard total > 0 else { return 0 }
+        return min(max(valoare, 0), total)
+    }
+
+    var body: some View {
+        ProgressView(value: progresSigur, total: max(total, 1))
+            .tint(culori.actiune)
+            .animation(MiscareHabitQuest.permisa(animatiiActive, reduceMotion: reduceMiscarea), value: progresSigur)
+            .accessibilityLabel(titluAccesibil)
+            .accessibilityValue(valoareAccesibila)
+    }
+}
+
 struct BannerNivelNou: View {
     let nivel: Int
     let inchide: () -> Void
@@ -37,8 +61,6 @@ struct CardProgresPersonajXP: View {
     let raport: RaportProgresie
 
     @Environment(\.culoriHabitQuest) private var culori
-    @Environment(\.accessibilityReduceMotion) private var reduceMiscarea
-    @AppStorage("animatiiActive") private var animatiiActive = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: SpatiiHabitQuest.mic) {
@@ -52,14 +74,11 @@ struct CardProgresPersonajXP: View {
                     .foregroundStyle(culori.textSecundar)
             }
 
-            ProgressView(value: raport.progresNivel)
-                .tint(culori.actiune)
-                .animation(
-                    animatiiActive && !reduceMiscarea ? MiscareHabitQuest.scurta : nil,
-                    value: raport.experientaTotala
-                )
-                .accessibilityLabel("Progres spre nivelul Character \(raport.nivel + 1)")
-                .accessibilityValue("\(raport.experientaInNivel) din \(raport.experientaUrmatorNivel) XP")
+            IndicatorProgresHabitQuest(
+                valoare: raport.progresNivel,
+                titluAccesibil: "Progres spre nivelul Character \(raport.nivel + 1)",
+                valoareAccesibila: "\(raport.experientaInNivel) din \(raport.experientaUrmatorNivel) XP"
+            )
 
             Text("\(raport.experientaInNivel) / \(raport.experientaUrmatorNivel) XP până la nivelul următor")
                 .font(TipografieHabitQuest.detaliu.monospacedDigit())
@@ -77,10 +96,7 @@ struct ListaMisiuniProgresie: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: SpatiiHabitQuest.compact) {
-            Text("Misiuni")
-                .font(TipografieHabitQuest.accent)
-                .foregroundStyle(culori.textPrincipal)
-                .accessibilityAddTraits(.isHeader)
+            AntetSectiuneHabitQuest("Misiuni")
 
             ForEach(misiuni) { misiune in
                 RandMisiuneProgresie(misiune: misiune) {
@@ -124,8 +140,12 @@ struct RandMisiuneProgresie: View {
                 }
             }
 
-            ProgressView(value: Double(misiune.progres), total: Double(misiune.obiectiv))
-                .tint(culori.actiune)
+            IndicatorProgresHabitQuest(
+                valoare: Double(misiune.progres),
+                total: Double(misiune.obiectiv),
+                titluAccesibil: "Progres: \(misiune.titlu)",
+                valoareAccesibila: "\(misiune.progres) din \(misiune.obiectiv)"
+            )
 
             HStack {
                 Text("\(misiune.progres) din \(misiune.obiectiv)")
@@ -136,10 +156,7 @@ struct RandMisiuneProgresie: View {
             .foregroundStyle(culori.textSecundar)
         }
         .padding(SpatiiHabitQuest.normal)
-        .background(
-            culori.suprafataSecundara,
-            in: RoundedRectangle(cornerRadius: 14, style: .continuous)
-        )
+        .background(culori.suprafataSecundara, in: RoundedRectangle(cornerRadius: RazeHabitQuest.suprafata, style: .continuous))
         .accessibilityElement(children: .contain)
     }
 

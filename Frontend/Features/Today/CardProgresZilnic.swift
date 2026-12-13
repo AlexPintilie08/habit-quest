@@ -45,44 +45,40 @@ struct CardProgresZilnic: View {
     }
 
     var body: some View {
-        HStack(spacing: SpatiiHabitQuest.sectiune) {
-            ZStack {
-                Circle()
-                    .stroke(culori.textSecundar.opacity(0.18), lineWidth: 7)
+        SuprafataHabitQuest(spatiere: SpatiiHabitQuest.sectiune) {
+            HStack(spacing: SpatiiHabitQuest.sectiune) {
+                ZStack {
+                    Circle()
+                        .stroke(culori.separator, lineWidth: 7)
 
-                Circle()
-                    .trim(from: 0, to: progres)
-                    .stroke(culori.progres, style: StrokeStyle(lineWidth: 7, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                    .animation(
-                        animatiiActive && !reduceMiscarea ? MiscareHabitQuest.scurta : nil,
-                        value: progres
-                    )
+                    Circle()
+                        .trim(from: 0, to: progres)
+                        .stroke(culori.succes, style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                        .animation(
+                            MiscareHabitQuest.permisa(animatiiActive, reduceMotion: reduceMiscarea),
+                            value: progres
+                        )
 
-                Text(dateDisponibile && totalObiceiuri > 0 ? "\(procent)%" : "—")
-                    .font(TipografieHabitQuest.titlu.monospacedDigit())
-                    .foregroundStyle(culori.textPrincipal)
+                    Text(dateDisponibile && totalObiceiuri > 0 ? "\(procent)%" : "—")
+                        .font(TipografieHabitQuest.titlu.monospacedDigit())
+                        .foregroundStyle(culori.textPrincipal)
+                }
+                .frame(width: dimensiuneInel, height: dimensiuneInel)
+
+                VStack(alignment: .leading, spacing: SpatiiHabitQuest.mic) {
+                    Text("Progresul de azi")
+                        .font(TipografieHabitQuest.accent)
+                        .foregroundStyle(culori.textPrincipal)
+
+                    Text(sumarVizibil)
+                        .font(TipografieHabitQuest.secundar)
+                        .foregroundStyle(culori.textSecundar)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(width: dimensiuneInel, height: dimensiuneInel)
-
-            VStack(alignment: .leading, spacing: SpatiiHabitQuest.mic) {
-                Text("Progresul de azi")
-                    .font(TipografieHabitQuest.accent)
-                    .foregroundStyle(culori.textPrincipal)
-
-                Text(sumarVizibil)
-                    .font(TipografieHabitQuest.secundar)
-                    .foregroundStyle(culori.textSecundar)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(SpatiiHabitQuest.sectiune)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            culori.suprafataSecundara,
-            in: RoundedRectangle(cornerRadius: 16, style: .continuous)
-        )
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Progresul de azi")
         .accessibilityValue(valoareAccesibila)
