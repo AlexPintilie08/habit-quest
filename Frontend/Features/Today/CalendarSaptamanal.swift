@@ -74,6 +74,7 @@ struct CalendarSaptamanal: View {
         .accessibilityValue(valoareProgres(zi.numarCompletari))
         .accessibilityAddTraits(esteSelectata ? .isSelected : [])
         .accessibilityIdentifier("calendar-zi-\(zi.id.formatted(.iso8601.year().month().day().dateSeparator(.dash)))")
+        .accessibilityHint(esteViitoare ? "Ziua viitoare nu este disponibilă încă." : "Afișează activitatea acestei zile.")
     }
 
     @ViewBuilder

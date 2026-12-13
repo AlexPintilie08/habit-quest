@@ -84,7 +84,7 @@ struct EcranToday: View {
                     zile: zileSaptamanale(pentru: dataAstazi),
                     ziCurenta: dataAstazi,
                     ziSelectata: dataZileiSelectate,
-                    selecteazaZiua: { dataSelectata = $0 }
+                    selecteazaZiua: selecteazaZiua
                 )
                 .padding(.horizontal, SpatiiHabitQuest.margineEcran)
                 .padding(.bottom, SpatiiHabitQuest.normal)
@@ -274,6 +274,13 @@ struct EcranToday: View {
             .accessibilityIdentifier("adauga-obicei")
         }
         .padding(.horizontal, SpatiiHabitQuest.margineEcran)
+    }
+
+    private func selecteazaZiua(_ data: Date) {
+        let calendar = Calendar.autoupdatingCurrent
+        guard !calendar.isDate(dataSelectata, inSameDayAs: data) else { return }
+        dataSelectata = calendar.startOfDay(for: data)
+        FeedbackHabitQuest.reda(.selectie, activ: vibratiiActive)
     }
 
     private func gestioneazaRezultatul(_ rezultat: RezultatObiceiZi, pentru obicei: Obicei) {
