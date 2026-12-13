@@ -74,6 +74,35 @@ struct EcranJourneyProgresie: View {
         return viitor + [azi] + trecut
     }
 
+    private var elementeTraseu: [ElementTraseuJourney] {
+        zileTraseu.enumerated().map { index, zi in
+            let instantaneu = gestionar.instantaneu(pentru: zi)
+            let areRezultatPozitiv = instantaneu?.intrari.contains {
+                $0.rezultat == .completat || $0.rezultat == .evitat
+            } ?? false
+            let numarRezultate: Int? = if zi <= azi, let instantaneu {
+                instantaneu.intrari.filter { $0.rezultat == .completat || $0.rezultat == .evitat }.count
+            } else {
+                nil
+            }
+            let diferenta = calendar.dateComponents([.day], from: azi, to: zi).day ?? 0
+            let alternanta = abs(diferenta).isMultiple(of: 2)
+            let sideStep = areObiectivNerealizat(pentru: zi)
+
+            return ElementTraseuJourney(
+                data: zi,
+                etichetaAccesibilitate: etichetaZi(zi),
+                stare: zi > azi ? .viitor : areRezultatPozitiv ? .progres : .neutru,
+                numarRezultate: numarRezultate,
+                esteAzi: calendar.isDate(zi, inSameDayAs: azi),
+                esteSelectat: calendar.isDate(zi, inSameDayAs: dataSelectata),
+                marcatorEsteSelectat: zi == dataSelectata,
+                butonEsteInStanga: alternanta != sideStep,
+                deplasareMarcator: index.isMultiple(of: 2) ? -12 : 12
+            )
+        }
+    }
+
     private var instantaneuSelectat: InstantaneuZi? {
         gestionar.instantaneu(pentru: dataSelectata)
     }
@@ -107,133 +136,13 @@ struct EcranJourneyProgresie: View {
     }
 
     private var traseu: some View {
-        ScrollViewReader { cititor in
-            ScrollView {
-                LazyVStack(spacing: SpatiiHabitQuest.compact) {
-                    ForEach(zileTraseu, id: \.self) { zi in
-                        randNod(zi)
-                            .id(zi)
-                    }
-                }
-                .padding(.vertical, SpatiiHabitQuest.sectiune)
-                .background {
-                    Canvas { context, size in
-                        guard zileTraseu.count > 1 else { return }
-                        let pas = size.height / CGFloat(zileTraseu.count)
-                        let puncte = zileTraseu.enumerated().map { index, zi in
-                            CGPoint(
-                                x: size.width / 2 + (index.isMultiple(of: 2) ? -size.width * 0.06 : size.width * 0.06),
-                                y: pas * (CGFloat(index) + 0.5)
-                            )
-                        }
-                        for index in 0..<(puncte.count - 1) {
-                            let inceput = puncte[index]
-                            let final = puncte[index + 1]
-                            var drum = Path()
-                            drum.move(to: inceput)
-                            drum.addCurve(
-                                to: final,
-                                control1: CGPoint(x: inceput.x, y: (inceput.y + final.y) / 2),
-                                control2: CGPoint(x: final.x, y: (inceput.y + final.y) / 2)
-                            )
-                            let segmentViitor = zileTraseu[index] > azi && zileTraseu[index + 1] > azi
-                            context.stroke(
-                                drum,
-                                with: .color(culori.actiune.opacity(segmentViitor ? 0.35 : 0.55)),
-                                style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: segmentViitor ? [5, 5] : [])
-                            )
-                        }
-                    }
-                }
-            }
-            .frame(maxHeight: 340)
-            .background(culori.suprafataSecundara, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .stroke(culori.suprafataAlternativa, lineWidth: 1)
-                    .allowsHitTesting(false)
-            }
-            .onAppear {
-                cititor.scrollTo(azi, anchor: .center)
-            }
-        }
-        .accessibilityLabel("Traseul zilelor, cu viitorul deasupra și trecutul dedesubt")
-    }
-
-    private func randNod(_ zi: Date) -> some View {
-        let diferenta = calendar.dateComponents([.day], from: azi, to: zi).day ?? 0
-        let alternanta = abs(diferenta).isMultiple(of: 2)
-        let esteSideStep = areObiectivNerealizat(pentru: zi)
-        let spreStanga = alternanta != esteSideStep
-        return HStack(spacing: SpatiiHabitQuest.compact) {
-            if spreStanga {
-                butonNod(zi)
-                Spacer(minLength: 0)
-                reper(zi)
-                Spacer(minLength: 0)
-                Color.clear.frame(maxWidth: .infinity)
-            } else {
-                Color.clear.frame(maxWidth: .infinity)
-                Spacer(minLength: 0)
-                reper(zi)
-                Spacer(minLength: 0)
-                butonNod(zi)
-            }
-        }
-        .padding(.horizontal, SpatiiHabitQuest.normal)
-        .frame(minHeight: 68)
-    }
-
-    private func reper(_ zi: Date) -> some View {
-        Group {
-            if calendar.isDate(zi, inSameDayAs: azi) {
-                RandarePersonaj(personaj: personaj, animatiePermisa: animatiiActive, incadrare: .completa)
-                    .frame(width: 48, height: 66)
-                    .background(culori.suprafataSecundara, in: Circle())
-                    .overlay(Circle().stroke(culori.actiune, lineWidth: 2))
-            } else {
-                Circle()
-                    .fill(zi > azi ? culori.suprafataAlternativa : culoareNod(zi))
-                    .frame(width: zi == dataSelectata ? 18 : 12, height: zi == dataSelectata ? 18 : 12)
-                    .overlay(Circle().stroke(culori.fundalPrincipal, lineWidth: 3))
-            }
-        }
-        .frame(width: 50)
-        .offset(x: deplasareTraseu(pentru: zi))
-        .accessibilityHidden(true)
-    }
-
-    private func butonNod(_ zi: Date) -> some View {
-        let selectat = calendar.isDate(zi, inSameDayAs: dataSelectata)
-        let viitor = zi > azi
-        return Button {
-            selecteazaZi(zi)
-        } label: {
-            HStack(spacing: SpatiiHabitQuest.compact) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(zi.formatted(Date.FormatStyle(locale: Locale(identifier: "ro_RO")).weekday(.abbreviated)))
-                        .font(TipografieHabitQuest.detaliu.weight(.semibold))
-                    Text(zi.formatted(.dateTime.day().month(.abbreviated)))
-                        .font(TipografieHabitQuest.secundar.weight(.medium))
-                }
-                if let instantaneu = gestionar.instantaneu(pentru: zi), !viitor {
-                    Text("\(instantaneu.intrari.filter { $0.rezultat == .completat || $0.rezultat == .evitat }.count)")
-                        .font(TipografieHabitQuest.detaliu.monospacedDigit().weight(.semibold))
-                        .foregroundStyle(culori.progres)
-                } else if calendar.isDate(zi, inSameDayAs: azi) {
-                    Text("Azi").font(TipografieHabitQuest.detaliu.weight(.semibold))
-                }
-            }
-            .foregroundStyle(selectat ? culori.textPeAccent : culori.textPrincipal)
-            .padding(.horizontal, SpatiiHabitQuest.normal)
-            .padding(.vertical, SpatiiHabitQuest.compact)
-            .frame(maxWidth: .infinity, minHeight: SpatiiHabitQuest.zonaInteractivaMinima, alignment: .leading)
-            .background(selectat ? culori.actiune : culori.suprafataSecundara, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(etichetaZi(zi))
-        .accessibilityAddTraits(selectat ? .isSelected : [])
+        TraseuJourney(
+            elemente: elementeTraseu,
+            azi: azi,
+            personaj: personaj,
+            animatiePermisa: animatiiActive,
+            selecteazaZiua: selecteazaZi
+        )
     }
 
     private var ziSelectata: some View {
@@ -519,12 +428,6 @@ struct EcranJourneyProgresie: View {
         if calendar.isDate(zi, inSameDayAs: azi) { return "prezent interactiv" }
         if zi > azi { return "previzualizare viitoare" }
         return gestionar.instantaneu(pentru: zi) == nil ? "istoric necunoscut" : "rezultate înregistrate"
-    }
-
-    private func culoareNod(_ zi: Date) -> Color {
-        guard let instantaneu = gestionar.instantaneu(pentru: zi) else { return culori.textSecundar }
-        let reusite = instantaneu.intrari.contains { $0.rezultat == .completat || $0.rezultat == .evitat }
-        return reusite ? culori.progres : culori.textSecundar
     }
 
     private func simbol(_ rezultat: RezultatObiceiZi) -> String {
