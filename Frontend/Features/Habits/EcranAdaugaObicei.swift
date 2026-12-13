@@ -146,9 +146,9 @@ struct EcranAdaugaObicei: View {
                     }
                     .pickerStyle(.menu)
                 } header: {
-                    Text("Recompensă")
+                    Text("Dificultate")
                 } footer: {
-                    Text("Dificultatea stabilește experiența primită la completare.")
+                    Text("Dificultatea se păstrează ca atribut al obiceiului. XP-ul actual se acordă la pragurile de consecvență, nu în funcție de dificultate.")
                         .foregroundStyle(culori.textSecundar)
                 }
                 .listRowBackground(culori.suprafataSecundara)

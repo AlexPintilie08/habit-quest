@@ -1,9 +1,9 @@
 import SwiftUI
 
 struct FluxAplicatie: View {
-    @AppStorage("introducereFinalizata") private var introducereFinalizata = false
     @State private var autentificare = GestionarAutentificare()
     @State private var esteDemo = false
+    @State private var introducereOmisaInSesiune = false
 
     var body: some View {
         let profilLocal = profilLocal
@@ -12,7 +12,7 @@ struct FluxAplicatie: View {
         ContinutAplicatie(
             autentificare: autentificare,
             esteDemo: $esteDemo,
-            introducereFinalizata: $introducereFinalizata,
+            introducereOmisaInSesiune: $introducereOmisaInSesiune,
             profilLocal: profilLocal,
             defaults: defaults
         )
@@ -41,19 +41,19 @@ private struct ContinutAplicatie: View {
 
     let autentificare: GestionarAutentificare
     @Binding var esteDemo: Bool
-    @Binding var introducereFinalizata: Bool
+    @Binding var introducereOmisaInSesiune: Bool
     let profilLocal: ProfilLocalHabitQuest?
 
     init(
         autentificare: GestionarAutentificare,
         esteDemo: Binding<Bool>,
-        introducereFinalizata: Binding<Bool>,
+        introducereOmisaInSesiune: Binding<Bool>,
         profilLocal: ProfilLocalHabitQuest?,
         defaults: UserDefaults
     ) {
         self.autentificare = autentificare
         _esteDemo = esteDemo
-        _introducereFinalizata = introducereFinalizata
+        _introducereOmisaInSesiune = introducereOmisaInSesiune
         self.profilLocal = profilLocal
         _textMaritActiv = AppStorage(wrappedValue: false, "textMaritActiv", store: .standard)
         _contrastCrescutActiv = AppStorage(wrappedValue: false, "contrastCrescutActiv", store: .standard)
@@ -80,13 +80,19 @@ private struct ContinutAplicatie: View {
                 EcranAcasa(
                     autentificare: autentificare,
                     esteDemo: esteDemo,
-                    iesireDemo: { esteDemo = false },
+                    iesireDemo: {
+                        esteDemo = false
+                        introducereOmisaInSesiune = false
+                    },
                     profilLocal: profilLocal
                 )
                 .id(profilLocal.id)
-            } else if !introducereFinalizata {
+            } else if PoliticaOnboarding.afiseazaIntroducerea(
+                sesiuneValida: autentificare.sesiune?.user.id != nil,
+                omisaInSesiune: introducereOmisaInSesiune
+            ) {
                 EcranBunVenit {
-                    introducereFinalizata = true
+                    introducereOmisaInSesiune = true
                 }
             } else {
                 EcranAutentificare(autentificare: autentificare) {
@@ -99,5 +105,23 @@ private struct ContinutAplicatie: View {
         .preferredColorScheme(modAspect.schemaCulori)
         .tint(culori.actiune)
         .background(culori.fundalPrincipal.ignoresSafeArea())
+        .onChange(of: autentificare.sesiune?.user.id) { sesiuneVeche, sesiuneNoua in
+            if PoliticaOnboarding.reseteazaSkipLaDelogare(
+                sesiuneVeche: sesiuneVeche,
+                sesiuneNoua: sesiuneNoua
+            ) {
+                introducereOmisaInSesiune = false
+            }
+        }
+    }
+}
+
+enum PoliticaOnboarding {
+    static func afiseazaIntroducerea(sesiuneValida: Bool, omisaInSesiune: Bool) -> Bool {
+        !sesiuneValida && !omisaInSesiune
+    }
+
+    static func reseteazaSkipLaDelogare(sesiuneVeche: UUID?, sesiuneNoua: UUID?) -> Bool {
+        sesiuneVeche != nil && sesiuneNoua == nil
     }
 }

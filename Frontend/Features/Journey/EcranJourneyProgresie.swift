@@ -27,7 +27,7 @@ private enum RamuraJourney: String, CaseIterable, Identifiable {
     var conditie: String {
         switch self {
         case .complet: "Dacă sunt îndeplinite toate obiectivele deja planificate."
-        case .partial: "Dacă rămâne deschis cel mult un obiectiv planificat."
+        case .partial: "Dacă un rezultat pentru un obicei de evitat rămâne neconfirmat."
         case .revenire: "Dacă primul pas al zilei este revenirea la primul obicei planificat."
         }
     }
@@ -50,10 +50,12 @@ struct EcranJourneyProgresie: View {
 
     private var azi: Date { calendar.startOfDay(for: Date()) }
 
-    private var obiceiuriActive: [Obicei] { gestionar.obiceiuriActive }
+    private var obiceiuriNegative: [Obicei] {
+        PoliticaChecklistJourney.obiceiuriNegative(din: gestionar.obiceiuriActive)
+    }
 
     private var obiectivePlanificate: [Obicei] {
-        obiceiuriActive.filter { obicei in
+        obiceiuriNegative.filter { obicei in
             switch obicei.frecventa {
             case .zilnica:
                 true
@@ -108,16 +110,21 @@ struct EcranJourneyProgresie: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: SpatiiHabitQuest.sectiune) {
-            antet
-            traseu
-            ziSelectata
+        ScrollView {
+            VStack(alignment: .leading, spacing: SpatiiHabitQuest.sectiune) {
+                antet
+                traseu
+                ziSelectata
+            }
+            .padding(.horizontal, SpatiiHabitQuest.margineEcran)
+            .padding(.top, SpatiiHabitQuest.sectiune)
+            .padding(.bottom, SpatiiHabitQuest.sectiune)
+            .frame(maxWidth: 700, alignment: .topLeading)
+            .frame(maxWidth: .infinity, alignment: .top)
         }
-        .padding(.horizontal, SpatiiHabitQuest.margineEcran)
-        .padding(.top, SpatiiHabitQuest.sectiune)
-        .padding(.bottom, SpatiiHabitQuest.normal)
-        .frame(maxWidth: 700, maxHeight: .infinity, alignment: .top)
-        .frame(maxWidth: .infinity)
+        .scrollIndicators(.hidden)
+        .safeAreaPadding(.bottom, SpatiiHabitQuest.normal)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(culori.fundalPrincipal.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .alertaOperatie("Nu s-a putut salva", mesaj: $mesajEroare)
@@ -129,7 +136,7 @@ struct EcranJourneyProgresie: View {
                 .font(TipografieHabitQuest.titlu)
                 .foregroundStyle(culori.textPrincipal)
                 .accessibilityAddTraits(.isHeader)
-            Text("O zi, un pas. Trecutul rămâne al tău, iar ziua de azi se leagă de obiceiurile active.")
+            Text("O zi, un pas. Trecutul rămâne al tău, iar prezentul și viitorul urmăresc obiceiurile de evitat.")
                 .font(TipografieHabitQuest.secundar)
                 .foregroundStyle(culori.textSecundar)
         }
@@ -183,12 +190,14 @@ struct EcranJourneyProgresie: View {
 
     private var detaliiAzi: some View {
         VStack(alignment: .leading, spacing: SpatiiHabitQuest.compact) {
-            if obiceiuriActive.isEmpty {
-                Text("Adaugă obiceiuri în Azi pentru a vedea planul zilei aici.")
+            if obiectivePlanificate.isEmpty {
+                Text(obiceiuriNegative.isEmpty
+                     ? "Nu ai încă obiceiuri de evitat pentru Journey."
+                     : "Ai atins obiectivele săptămânale de evitare pentru această perioadă.")
                     .font(TipografieHabitQuest.secundar)
                     .foregroundStyle(culori.textSecundar)
             } else {
-                ForEach(obiceiuriActive) { obicei in
+                ForEach(obiectivePlanificate) { obicei in
                     RandObiceiAzi(
                         obicei: obicei,
                         gestionar: gestionar,
@@ -264,7 +273,7 @@ struct EcranJourneyProgresie: View {
                 .font(TipografieHabitQuest.detaliu)
                 .foregroundStyle(culori.textSecundar)
             if obiectivePlanificate.isEmpty {
-                Text("Nu există obiceiuri active pentru această zi.")
+                Text("Nu există obiceiuri de evitat planificate pentru această zi.")
                     .font(TipografieHabitQuest.detaliu)
                     .foregroundStyle(culori.textSecundar)
             } else {
@@ -279,10 +288,6 @@ struct EcranJourneyProgresie: View {
     }
 
     private func randPrevizualizare(_ obicei: Obicei, index: Int) -> some View {
-        let pozitiveZilnice = obiectivePlanificate.filter {
-            $0.tip == .pozitiv && $0.frecventa == .zilnica
-        }
-        let tintaPartiala = pozitiveZilnice.last?.id
         let rezultat: String
         let reusit: Bool?
         switch ramuraSelectata {
@@ -296,19 +301,8 @@ struct EcranJourneyProgresie: View {
             }
             reusit = true
         case .partial:
-            if obicei.id == tintaPartiala {
-                rezultat = "Obiectiv zilnic neîndeplinit"
-                reusit = false
-            } else if obicei.tip == .negativ {
-                rezultat = "Fără înregistrare; rezultat necunoscut"
-                reusit = nil
-            } else if case .saptamanala = obicei.frecventa {
-                rezultat = "Țintă săptămânală în desfășurare"
-                reusit = nil
-            } else {
-                rezultat = "Obiectiv atins"
-                reusit = true
-            }
+            rezultat = "Evitarea rămâne neconfirmată"
+            reusit = nil
         case .revenire:
             rezultat = index == 0 ? "Pas opțional de revenire" : "Rămâne în plan"
             reusit = nil
@@ -348,14 +342,14 @@ struct EcranJourneyProgresie: View {
     }
 
     private var sefiObiceiuriNegative: some View {
-        let obiceiuriNegative = obiceiuriActive.filter { $0.tip == .negativ }
+        let obiceiuriPentruBoss = obiceiuriNegative
         return Group {
-            if !obiceiuriNegative.isEmpty {
+            if !obiceiuriPentruBoss.isEmpty {
                 VStack(alignment: .leading, spacing: SpatiiHabitQuest.compact) {
                     Text("Provocări active")
                         .font(TipografieHabitQuest.secundar.weight(.semibold))
                         .foregroundStyle(culori.textPrincipal)
-                    ForEach(obiceiuriNegative) { obicei in
+                    ForEach(obiceiuriPentruBoss) { obicei in
                         if let boss = gestionar.boss(pentru: obicei.id) {
                             VStack(alignment: .leading, spacing: SpatiiHabitQuest.mic) {
                                 HStack {
@@ -457,5 +451,11 @@ struct EcranJourneyProgresie: View {
         case .inAsteptare: "În așteptare"
         case .necunoscut: "Necunoscut"
         }
+    }
+}
+
+enum PoliticaChecklistJourney {
+    static func obiceiuriNegative(din obiceiuri: [Obicei]) -> [Obicei] {
+        obiceiuri.filter { $0.tip == .negativ }
     }
 }

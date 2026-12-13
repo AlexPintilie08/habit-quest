@@ -1,3 +1,4 @@
+import MotorObiceiuri
 import XCTest
 @testable import HabitQuest
 
@@ -445,5 +446,43 @@ final class SincronizarePersonajTests: XCTestCase {
             profiluri: [], preferinte: [], personaje: [], echipamente: [], inventar: [], catalog: [],
             utilizatorID: UUID()
         ))
+    }
+}
+
+final class RegresiiInterfataTests: XCTestCase {
+    func testSkipOnboardingEsteValabilDoarInSesiuneFaraAutentificare() {
+        XCTAssertTrue(PoliticaOnboarding.afiseazaIntroducerea(sesiuneValida: false, omisaInSesiune: false))
+        XCTAssertFalse(PoliticaOnboarding.afiseazaIntroducerea(sesiuneValida: false, omisaInSesiune: true))
+        XCTAssertFalse(PoliticaOnboarding.afiseazaIntroducerea(sesiuneValida: true, omisaInSesiune: false))
+        XCTAssertTrue(
+            PoliticaOnboarding.reseteazaSkipLaDelogare(
+                sesiuneVeche: UUID(),
+                sesiuneNoua: nil
+            )
+        )
+        XCTAssertFalse(
+            PoliticaOnboarding.reseteazaSkipLaDelogare(
+                sesiuneVeche: nil,
+                sesiuneNoua: nil
+            )
+        )
+    }
+
+    func testChecklistJourneyContineExclusivObiceiuriNegative() {
+        let astazi = Date()
+        let pozitive = Obicei(
+            nume: "Citit", tip: .pozitiv, obiectiv: 20, unitate: .minute,
+            frecventa: .zilnica, dataCrearii: astazi
+        )
+        let negative = Obicei(
+            nume: "Reducerea timpului pe telefon", tip: .negativ, obiectiv: 1,
+            unitate: .sesiuni, frecventa: .zilnica, dataCrearii: astazi
+        )
+
+        XCTAssertEqual(
+            PoliticaChecklistJourney.obiceiuriNegative(din: [pozitive, negative]),
+            [negative]
+        )
+        XCTAssertTrue(PoliticaChecklistJourney.obiceiuriNegative(din: [pozitive]).isEmpty)
     }
 }

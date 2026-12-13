@@ -68,7 +68,7 @@ struct TraseuJourney: View {
                     }
                 }
             }
-            .frame(maxHeight: 340)
+            .frame(height: 340)
             .background(culori.suprafataSecundara, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 22, style: .continuous)

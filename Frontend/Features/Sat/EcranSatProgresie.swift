@@ -69,6 +69,7 @@ struct EcranSatProgresie: View {
             let amprentaInsulei = min(CGFloat(1.3), 0.72 + CGFloat(obiceiuri.count) * 0.045)
             let cameraAutomata = max(CGFloat(0.72), 1 - CGFloat(max(0, obiceiuri.count - 6)) * 0.025
             )
+            let latimeEticheta = min(116, geometrie.size.width * 0.30)
             ZStack {
                 RoundedRectangle(cornerRadius: 28, style: .continuous)
                     .fill(culori.suprafataSecundara)
@@ -83,21 +84,25 @@ struct EcranSatProgresie: View {
                         .offset(x: CGFloat(index) * 4, y: CGFloat(index) * 7)
                 }
 
-                DrumInsula(pozitii: obiceiuri.map { gestionar.pozitieCladire(pentru: $0.id) })
+                DrumInsula(pozitii: obiceiuri.map {
+                    pozitieCladireAfisata($0.id)
+                })
                     .stroke(culori.suprafataSecundara, style: StrokeStyle(lineWidth: 12, lineCap: .round, lineJoin: .round))
                     .padding(geometrie.size.width * 0.08)
 
                 ForEach(obiceiuri) { obicei in
+                    let pozitie = pozitieCladireAfisata(obicei.id)
                     Button {
                         obiceiSelectat = obicei.id
                     } label: {
-                        cladire(obicei)
+                        cladire(obicei, latimeEticheta: latimeEticheta)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(etichetaAccesibilitate(pentru: obicei))
+                    .accessibilityHint("Deschide progresul clădirii asociate obiceiului.")
                     .position(
-                        x: geometrie.size.width * gestionar.pozitieCladire(pentru: obicei.id).x,
-                        y: geometrie.size.height * gestionar.pozitieCladire(pentru: obicei.id).y
+                        x: geometrie.size.width * pozitie.x,
+                        y: geometrie.size.height * pozitie.y
                     )
                 }
             }
@@ -172,7 +177,7 @@ struct EcranSatProgresie: View {
         .accessibilityLabel("Insulă cu clădiri asociate obiceiurilor pozitive")
     }
 
-    private func cladire(_ obicei: Obicei) -> some View {
+    private func cladire(_ obicei: Obicei, latimeEticheta: CGFloat) -> some View {
         let progres = gestionar.progres(pentru: obicei.id)
         let nivel = progres?.nivelCladire ?? 0
         return VStack(spacing: SpatiiHabitQuest.mic) {
@@ -183,13 +188,23 @@ struct EcranSatProgresie: View {
             Text(obicei.nume)
                 .font(TipografieHabitQuest.detaliu.weight(.medium))
                 .foregroundStyle(culori.textPrincipal)
-                .lineLimit(1)
+                .lineLimit(2)
+                .multilineTextAlignment(.center)
+                .truncationMode(.tail)
                 .padding(.horizontal, SpatiiHabitQuest.compact)
                 .padding(.vertical, SpatiiHabitQuest.mic)
+                .frame(width: latimeEticheta)
                 .background(culori.suprafataSecundara, in: Capsule())
         }
-        .frame(minWidth: 72)
         .contentShape(Rectangle())
+    }
+
+    private func pozitieCladireAfisata(_ obiceiID: UUID) -> CGPoint {
+        let pozitieSalvata = gestionar.pozitieCladire(pentru: obiceiID)
+        let dispersie = min(1.5, 1 + CGFloat(max(0, obiceiuri.count - 4)) * 0.07)
+        let x = min(0.84, max(0.16, 0.5 + (pozitieSalvata.x - 0.5) * dispersie))
+        let y = min(0.83, max(0.17, 0.5 + (pozitieSalvata.y - 0.5) * dispersie))
+        return CGPoint(x: x, y: y)
     }
 
     private var indrumare: some View {

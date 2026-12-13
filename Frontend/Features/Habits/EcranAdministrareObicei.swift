@@ -87,6 +87,38 @@ struct EcranDetaliiObicei: View {
             }
             .listRowBackground(culori.suprafataSecundara)
 
+            Section("Gestionare") {
+                Button {
+                    prezintaEditarea = true
+                } label: {
+                    Label("Editează", systemImage: "pencil")
+                }
+                .accessibilityHint("Deschide formularul pentru modificarea obiceiului.")
+                .accessibilityIdentifier("editeaza-obicei")
+
+                Button {
+                    seteazaArhivarea(!obicei.esteActiv)
+                } label: {
+                    Label(
+                        obicei.esteActiv ? "Arhivează" : "Reactivează",
+                        systemImage: obicei.esteActiv ? "archivebox" : "arrow.uturn.backward"
+                    )
+                }
+                .accessibilityHint(obicei.esteActiv ? "Ascunde obiceiul din lista Azi și păstrează istoricul." : "Readuce obiceiul în lista Azi, păstrând istoricul.")
+                .accessibilityIdentifier(
+                    obicei.esteActiv ? "arhiveaza-obicei" : "reactiveaza-obicei"
+                )
+
+                Button(role: .destructive) {
+                    confirmaStergerea = true
+                } label: {
+                    Label("Șterge definitiv", systemImage: "trash")
+                }
+                .accessibilityHint("Șterge obiceiul și toate completările după confirmare.")
+                .accessibilityIdentifier("sterge-obicei")
+            }
+            .listRowBackground(culori.suprafataSecundara)
+
             Section("Progres") {
                 LabeledContent("Completări totale", value: "\(completari.count)")
 
@@ -116,34 +148,6 @@ struct EcranDetaliiObicei: View {
             }
             .listRowBackground(culori.suprafataSecundara)
 
-            Section("Gestionare") {
-                Button {
-                    prezintaEditarea = true
-                } label: {
-                    Label("Editează", systemImage: "pencil")
-                }
-                .accessibilityIdentifier("editeaza-obicei")
-
-                Button {
-                    seteazaArhivarea(!obicei.esteActiv)
-                } label: {
-                    Label(
-                        obicei.esteActiv ? "Arhivează" : "Reactivează",
-                        systemImage: obicei.esteActiv ? "archivebox" : "arrow.uturn.backward"
-                    )
-                }
-                .accessibilityIdentifier(
-                    obicei.esteActiv ? "arhiveaza-obicei" : "reactiveaza-obicei"
-                )
-
-                Button(role: .destructive) {
-                    confirmaStergerea = true
-                } label: {
-                    Label("Șterge definitiv", systemImage: "trash")
-                }
-                .accessibilityIdentifier("sterge-obicei")
-            }
-            .listRowBackground(culori.suprafataSecundara)
         }
         .fundalListaHabitQuest()
     }

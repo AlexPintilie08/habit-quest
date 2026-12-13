@@ -130,6 +130,14 @@ struct EcranToday: View {
                         .listStyle(.insetGrouped)
                         .listRowSpacing(SpatiiHabitQuest.compact)
                         .fundalListaHabitQuest()
+                        .safeAreaInset(edge: .bottom, spacing: 0) {
+                            if gestionar.poateModificaDatele {
+                                butonAdaugaObicei
+                                    .padding(.top, SpatiiHabitQuest.compact)
+                                    .padding(.bottom, SpatiiHabitQuest.mic)
+                                    .background(.regularMaterial)
+                            }
+                        }
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -167,28 +175,6 @@ struct EcranToday: View {
                 .accessibilityIdentifier("deschide-obiceiuri-arhivate")
             }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if gestionar.poateModificaDatele && !gestionar.obiceiuriActive.isEmpty {
-                HStack {
-                    Spacer()
-                    Button {
-                        prezintaFormular = true
-                    } label: {
-                        Image(systemName: "plus")
-                            .font(.title2.weight(.semibold))
-                            .frame(width: 56, height: 56)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-                    .tint(culori.actiune)
-                    .clipShape(Circle())
-                    .accessibilityLabel("Adaugă obicei")
-                    .accessibilityIdentifier("adauga-obicei")
-                }
-                .padding(.horizontal, SpatiiHabitQuest.margineEcran)
-                .padding(.vertical, SpatiiHabitQuest.compact)
-            }
-        }
         .sheet(isPresented: $prezintaFormular) {
             NavigationStack {
                 EcranAdaugaObicei(gestionar: gestionar)
@@ -212,6 +198,26 @@ struct EcranToday: View {
             progres: progresie.progresExperientaObiceiuri.first { $0.obiceiID == obicei.id },
             actiuneRezultat: { gestioneazaRezultatul($0, pentru: obicei) }
         )
+    }
+
+    private var butonAdaugaObicei: some View {
+        HStack {
+            Spacer()
+            Button {
+                prezintaFormular = true
+            } label: {
+                Image(systemName: "plus")
+                    .font(.title2.weight(.semibold))
+                    .frame(width: 56, height: 56)
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .tint(culori.actiune)
+            .clipShape(Circle())
+            .accessibilityLabel("Adaugă obicei")
+            .accessibilityIdentifier("adauga-obicei")
+        }
+        .padding(.horizontal, SpatiiHabitQuest.margineEcran)
     }
 
     private func gestioneazaRezultatul(_ rezultat: RezultatObiceiZi, pentru obicei: Obicei) {
