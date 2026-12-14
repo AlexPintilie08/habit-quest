@@ -1,164 +1,245 @@
+import MotorObiceiuri
 import SwiftUI
 
-struct ElementTraseuJourney: Identifiable {
-    enum Stare: Equatable {
-        case viitor
-        case progres
-        case neutru
+enum StareZiJourney: String, Equatable {
+    case prezent
+    case viitor
+    case succes
+    case progres
+    case abatere
+    case faraObiective
+    case necunoscuta
+
+    var titlu: String {
+        switch self {
+        case .prezent: "Ziua de azi"
+        case .viitor: "Previzualizare · neconfirmată"
+        case .succes: "Obiective încheiate cu succes"
+        case .progres: "Progres înregistrat"
+        case .abatere: "Abatere înregistrată"
+        case .faraObiective: "Fără obiective aplicabile"
+        case .necunoscuta: "Fără rezultat păstrat"
+        }
     }
 
-    let data: Date
-    let etichetaAccesibilitate: String
-    let stare: Stare
-    let numarRezultate: Int?
-    let esteAzi: Bool
-    let esteSelectat: Bool
-    let marcatorEsteSelectat: Bool
-    let butonEsteInStanga: Bool
-    let deplasareMarcator: CGFloat
+    var simbol: String {
+        switch self {
+        case .prezent: "location.fill"
+        case .viitor: "sparkle"
+        case .succes: "checkmark.circle.fill"
+        case .progres: "circle.lefthalf.filled"
+        case .abatere: "arrow.uturn.backward.circle.fill"
+        case .faraObiective: "minus.circle"
+        case .necunoscuta: "questionmark.circle"
+        }
+    }
+}
 
-    var id: Date { data }
+struct ZiJourney: Identifiable, Equatable {
+    let data: Date
+    let stare: StareZiJourney
+    let instantaneu: InstantaneuZi?
+    let reusite: Int
+    let ratate: Int
+    let aplicabile: Int
+    let ramificariPrevizualizare: Int
+
+    var id: String { String(Int(data.timeIntervalSince1970)) }
+}
+
+/// Adaptează exclusiv datele persistate de Habit Engine la semantica nodurilor Journey.
+/// Nu deduce eșecuri din zile fără snapshot și nu tratează rezultatele săptămânale ca zilnice.
+enum PlanificatorJourney {
+    static func construieste(
+        din stare: StareObiceiuri,
+        azi: Date,
+        zileViitoare: Int = 14,
+        calendar: Calendar = .autoupdatingCurrent
+    ) -> [ZiJourney] {
+        let ziAzi = calendar.startOfDay(for: azi)
+        let datePersistate = stare.instantaneeZilnice.compactMap { $0.zi.data(in: calendar) }
+        let dateCompletari = stare.completari.compactMap { $0.zi.data(in: calendar) }
+        let dateCrearii = stare.obiceiuri.map { calendar.startOfDay(for: $0.dataCrearii) }
+        let inceput = (datePersistate + dateCompletari + dateCrearii).map(calendar.startOfDay(for:)).min() ?? ziAzi
+        let zileTrecute = max(0, calendar.dateComponents([.day], from: inceput, to: ziAzi).day ?? 0)
+        let total = zileTrecute + max(0, zileViitoare)
+
+        let instantanee = stare.instantaneeZilnice.reduce(into: [Date: InstantaneuZi]()) { rezultat, instantaneu in
+            guard let data = instantaneu.zi.data(in: calendar) else { return }
+            rezultat[calendar.startOfDay(for: data)] = instantaneu
+        }
+        var completari: [Date: Set<UUID>] = [:]
+        for completare in stare.completari {
+            guard let data = completare.zi.data(in: calendar) else { continue }
+            completari[calendar.startOfDay(for: data), default: []].insert(completare.obiceiID)
+        }
+        let obiceiuri = stare.obiceiuri.reduce(into: [UUID: Obicei]()) { rezultat, obicei in
+            rezultat[obicei.id] = obicei
+        }
+        let existaAbatereAnterioara = stare.instantaneeZilnice.contains { instantaneu in
+            instantaneu.intrari.contains { intrare in
+                let tip = intrare.tip ?? obiceiuri[intrare.obiceiID]?.tip
+                return tip == .negativ
+                    && obiceiuri[intrare.obiceiID]?.esteActiv == true
+                    && intrare.rezultat == .abatere
+            }
+        }
+        let existaObiceiNegativ = stare.obiceiuri.contains { $0.tip == .negativ && $0.esteActiv }
+
+        return (0...total).compactMap { index in
+            guard let data = calendar.date(byAdding: .day, value: index, to: inceput) else { return nil }
+            let zi = calendar.startOfDay(for: data)
+            let esteViitor = zi > ziAzi
+            let instantaneu = instantanee[zi]
+            let completariAleZilei = completari[zi, default: []]
+            let rezumat = rezumatZi(
+                instantaneu: instantaneu,
+                completari: completariAleZilei,
+                obiceiuri: obiceiuri,
+                esteFinalizat: instantaneu?.esteFinalizat ?? false,
+                existaObiectiv: stare.obiceiuri.contains { calendar.startOfDay(for: $0.dataCrearii) <= zi }
+            )
+
+            let status: StareZiJourney
+            if calendar.isDate(zi, inSameDayAs: ziAzi) {
+                status = .prezent
+            } else if esteViitor {
+                status = .viitor
+            } else {
+                status = rezumat.stare
+            }
+
+            let primaZiViitoare = calendar.date(byAdding: .day, value: 1, to: ziAzi)
+            let ramificari: Int
+            if existaObiceiNegativ, zi == primaZiViitoare {
+                ramificari = existaAbatereAnterioara ? 3 : 2
+            } else {
+                ramificari = 0
+            }
+
+            return ZiJourney(
+                data: zi,
+                stare: status,
+                instantaneu: instantaneu,
+                reusite: rezumat.reusite,
+                ratate: rezumat.ratate,
+                aplicabile: rezumat.aplicabile,
+                ramificariPrevizualizare: ramificari
+            )
+        }
+    }
+
+    private static func rezumatZi(
+        instantaneu: InstantaneuZi?,
+        completari: Set<UUID>,
+        obiceiuri: [UUID: Obicei],
+        esteFinalizat: Bool,
+        existaObiectiv: Bool
+    ) -> (stare: StareZiJourney, reusite: Int, ratate: Int, aplicabile: Int) {
+        var reusite = Set<UUID>()
+        var ratate = Set<UUID>()
+        var aplicabile = Set<UUID>()
+
+        for intrare in instantaneu?.intrari ?? [] {
+            let tip = intrare.tip ?? obiceiuri[intrare.obiceiID]?.tip
+            guard let tip, intrare.rezultat != .pauza else { continue }
+            let frecventa = intrare.frecventa ?? obiceiuri[intrare.obiceiID]?.frecventa
+            let esteSaptamanal: Bool
+            if case .saptamanala? = frecventa { esteSaptamanal = true } else { esteSaptamanal = false }
+
+            if intrare.rezultatSaptamanal == .completat || intrare.rezultatSaptamanal == .ratat {
+                aplicabile.insert(intrare.obiceiID)
+            }
+
+            switch (tip, intrare.rezultat) {
+            case (.pozitiv, .completat), (.negativ, .evitat):
+                aplicabile.insert(intrare.obiceiID)
+                reusite.insert(intrare.obiceiID)
+            case (.pozitiv, .ratat):
+                if !esteSaptamanal {
+                    aplicabile.insert(intrare.obiceiID)
+                    ratate.insert(intrare.obiceiID)
+                }
+            case (.negativ, .abatere):
+                aplicabile.insert(intrare.obiceiID)
+                ratate.insert(intrare.obiceiID)
+            default:
+                if intrare.rezultat == .inAsteptare || intrare.rezultat == .necunoscut {
+                    aplicabile.insert(intrare.obiceiID)
+                }
+            }
+        }
+
+        // În formatele istorice fără snapshot, o completare păstrată dovedește progresul,
+        // dar nu dovedește că toate celelalte obiective au reușit.
+        for id in completari where !reusite.contains(id) {
+            aplicabile.insert(id)
+            reusite.insert(id)
+        }
+
+        let stare: StareZiJourney
+        if !ratate.isEmpty {
+            stare = .abatere
+        } else if !reusite.isEmpty {
+            stare = esteFinalizat && aplicabile.count == reusite.count ? .succes : .progres
+        } else if instantaneu?.intrari.isEmpty == true
+            || (instantaneu?.intrari.allSatisfy { $0.rezultat == .pauza } == true)
+            || (aplicabile.isEmpty && !existaObiectiv) {
+            stare = .faraObiective
+        } else {
+            stare = .necunoscuta
+        }
+
+        return (stare, reusite.count, ratate.count, aplicabile.count)
+    }
 }
 
 struct TraseuJourney: View {
-    let elemente: [ElementTraseuJourney]
-    let azi: Date
+    let zile: [ZiJourney]
+    let ziSelectata: Date
     let personaj: Personaj
-    let animatiePermisa: Bool
+    let regiune: RegiuneSat
+    let animatiiActive: Bool
+    let esteActiva: Bool
     let selecteazaZiua: (Date) -> Void
 
     @Environment(\.culoriHabitQuest) private var culori
-    var body: some View {
-        ScrollViewReader { cititor in
-            ScrollView {
-                LazyVStack(spacing: SpatiiHabitQuest.compact) {
-                    ForEach(elemente) { element in
-                        randNod(element)
-                            .id(element.data)
-                    }
-                }
-                .padding(.vertical, SpatiiHabitQuest.sectiune)
-                .background {
-                    Canvas { context, size in
-                        guard elemente.count > 1 else { return }
-                        let pas = size.height / CGFloat(elemente.count)
-                        let puncte = elemente.enumerated().map { index, _ in
-                            CGPoint(
-                                x: size.width / 2 + (index.isMultiple(of: 2) ? -size.width * 0.06 : size.width * 0.06),
-                                y: pas * (CGFloat(index) + 0.5)
-                            )
-                        }
-                        for index in 0..<(puncte.count - 1) {
-                            let inceput = puncte[index]
-                            let final = puncte[index + 1]
-                            var drum = Path()
-                            drum.move(to: inceput)
-                            drum.addCurve(
-                                to: final,
-                                control1: CGPoint(x: inceput.x, y: (inceput.y + final.y) / 2),
-                                control2: CGPoint(x: final.x, y: (inceput.y + final.y) / 2)
-                            )
-                            let segmentViitor = elemente[index].data > azi && elemente[index + 1].data > azi
-                            context.stroke(
-                                drum,
-                                with: .color(culori.actiune.opacity(segmentViitor ? 0.35 : 0.55)),
-                                style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: segmentViitor ? [5, 5] : [])
-                            )
-                        }
-                    }
-                }
-            }
-            .frame(height: 340)
-            .background(culori.suprafataSecundara, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .stroke(culori.suprafataAlternativa, lineWidth: 1)
-                    .allowsHitTesting(false)
-            }
-            .onAppear {
-                cititor.scrollTo(azi, anchor: .center)
-            }
-        }
-        .accessibilityLabel("Traseul zilelor, cu viitorul deasupra și trecutul dedesubt")
-    }
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
 
-    private func randNod(_ element: ElementTraseuJourney) -> some View {
-        HStack(spacing: SpatiiHabitQuest.compact) {
-            if element.butonEsteInStanga {
-                butonNod(element)
-                Spacer(minLength: 0)
-                reper(element)
-                Spacer(minLength: 0)
-                Color.clear.frame(maxWidth: .infinity)
-            } else {
-                Color.clear.frame(maxWidth: .infinity)
-                Spacer(minLength: 0)
-                reper(element)
-                Spacer(minLength: 0)
-                butonNod(element)
-            }
-        }
-        .padding(.horizontal, SpatiiHabitQuest.normal)
-        .frame(minHeight: 68)
-    }
-
-    private func reper(_ element: ElementTraseuJourney) -> some View {
-        Group {
-            if element.esteAzi {
-                RandarePersonaj(personaj: personaj, animatiePermisa: animatiePermisa, incadrare: .completa)
-                    .frame(width: 48, height: 66)
-                    .background(culori.suprafataSecundara, in: Circle())
-                    .overlay(Circle().stroke(culori.actiune, lineWidth: 2))
-            } else {
-                Circle()
-                    .fill(element.stare == .viitor ? culori.suprafataAlternativa : culoareNod(element.stare))
-                    .frame(
-                        width: element.marcatorEsteSelectat ? 18 : 12,
-                        height: element.marcatorEsteSelectat ? 18 : 12
-                    )
-                    .overlay(Circle().stroke(culori.fundalPrincipal, lineWidth: 3))
-            }
-        }
-        .frame(width: 50)
-        .offset(x: element.deplasareMarcator)
-        .accessibilityHidden(true)
-    }
-
-    private func butonNod(_ element: ElementTraseuJourney) -> some View {
-        Button {
-            selecteazaZiua(element.data)
-        } label: {
-            HStack(spacing: SpatiiHabitQuest.compact) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(element.data.formatted(Date.FormatStyle(locale: Locale(identifier: "ro_RO")).weekday(.abbreviated)))
-                        .font(TipografieHabitQuest.detaliu.weight(.semibold))
-                    Text(element.data.formatted(.dateTime.day().month(.abbreviated)))
-                        .font(TipografieHabitQuest.secundar.weight(.medium))
-                }
-                if let numarRezultate = element.numarRezultate {
-                    Text("\(numarRezultate)")
-                        .font(TipografieHabitQuest.detaliu.monospacedDigit().weight(.semibold))
-                        .foregroundStyle(culori.progres)
-                } else if element.esteAzi {
-                    Text("Azi").font(TipografieHabitQuest.detaliu.weight(.semibold))
-                }
-            }
-            .foregroundStyle(element.esteSelectat ? culori.textPeAccent : culori.textPrincipal)
-            .padding(.horizontal, SpatiiHabitQuest.normal)
-            .padding(.vertical, SpatiiHabitQuest.compact)
-            .frame(maxWidth: .infinity, minHeight: SpatiiHabitQuest.zonaInteractivaMinima, alignment: .leading)
-            .background(
-                element.esteSelectat ? culori.actiune : culori.suprafataSecundara,
-                in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+    private var configuratie: ConfiguratieScenaLume3D {
+        let azi = Calendar.autoupdatingCurrent.startOfDay(for: .now)
+        let noduri = zile.map { zi in
+            NodJourneyLume3D(
+                data: zi.data,
+                completari: zi.reusite,
+                esteTrecut: zi.data < azi,
+                estePrezent: zi.stare == .prezent,
+                esteViitor: zi.stare == .viitor,
+                areAbatere: zi.stare == .abatere,
+                esteNecunoscuta: zi.stare == .necunoscuta,
+                faraObiective: zi.stare == .faraObiective,
+                ramificariPrevizualizare: zi.ramificariPrevizualizare
             )
-            .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(element.etichetaAccesibilitate)
-        .accessibilityAddTraits(element.esteSelectat ? .isSelected : [])
+        return ConfiguratieScenaLume3D(
+            mod: .journey,
+            cladiri: [],
+            noduri: noduri,
+            dataSelectata: ziSelectata,
+            personaj: personaj,
+            paleta: PaletaScenaLume3D(culori: culori),
+            regiuneSat: regiune
+        )
     }
 
-    private func culoareNod(_ stare: ElementTraseuJourney.Stare) -> Color {
-        stare == .progres ? culori.progres : culori.textSecundar
+    var body: some View {
+        ScenaLumeRealityKit(
+            configuratie: configuratie,
+            esteActiva: esteActiva && scenePhase == .active,
+            animatiiActive: animatiiActive && !reduceMotion,
+            selecteazaZi: selecteazaZiua
+        )
+        .accessibilityHidden(true)
     }
 }

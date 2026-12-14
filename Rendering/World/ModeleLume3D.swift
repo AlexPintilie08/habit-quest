@@ -41,6 +41,9 @@ struct NodJourneyLume3D: Identifiable, Equatable {
     let estePrezent: Bool
     let esteViitor: Bool
     let areAbatere: Bool
+    var esteNecunoscuta = false
+    var faraObiective = false
+    var ramificariPrevizualizare = 0
 
     var id: Date { data }
 }

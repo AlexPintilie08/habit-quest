@@ -486,6 +486,185 @@ final class RegresiiInterfataTests: XCTestCase {
         XCTAssertTrue(PoliticaChecklistJourney.obiceiuriNegative(din: [pozitive]).isEmpty)
     }
 
+    func testPlanificatorJourneyPastreazaZiuaCurentaInteractivFaraEsuareAnticipata() throws {
+        let calendar = calendarJourney()
+        let azi = dataJourney(2026, 12, 14, calendar: calendar)
+        let obicei = Obicei(
+            nume: "Reducerea timpului pe telefon", tip: .negativ, obiectiv: 1,
+            unitate: .sesiuni, frecventa: .zilnica,
+            dataCrearii: calendar.date(byAdding: .day, value: -1, to: azi)!
+        )
+        let instantaneu = InstantaneuZi(
+            zi: ZiCalendaristica(data: azi, calendar: calendar),
+            intrari: [IntrareInstantaneuZi(obiceiID: obicei.id, nume: obicei.nume, tip: .negativ, frecventa: .zilnica, rezultat: .inAsteptare)]
+        )
+
+        let zi = try XCTUnwrap(PlanificatorJourney.construieste(
+            din: StareObiceiuri(obiceiuri: [obicei], instantaneeZilnice: [instantaneu]),
+            azi: azi,
+            zileViitoare: 0,
+            calendar: calendar
+        ).first(where: { calendar.isDate($0.data, inSameDayAs: azi) }))
+
+        XCTAssertEqual(zi.stare, .prezent)
+        XCTAssertEqual(zi.ratate, 0)
+    }
+
+    func testPlanificatorJourneyNuInterpreteazaTargetulSaptamanalCaEsuareZilnica() throws {
+        let calendar = calendarJourney()
+        let azi = dataJourney(2026, 12, 14, calendar: calendar)
+        let ieri = calendar.date(byAdding: .day, value: -1, to: azi)!
+        let obicei = Obicei(
+            nume: "Citit", obiectiv: 20, unitate: .minute,
+            frecventa: .saptamanala(sesiuniTinta: 3), dataCrearii: ieri
+        )
+        let instantaneu = InstantaneuZi(
+            zi: ZiCalendaristica(data: ieri, calendar: calendar),
+            intrari: [IntrareInstantaneuZi(
+                obiceiID: obicei.id,
+                tip: .pozitiv,
+                frecventa: .saptamanala(sesiuniTinta: 3),
+                rezultat: .ratat,
+                rezultatSaptamanal: .ratat
+            )],
+            esteFinalizat: true
+        )
+
+        let zi = try XCTUnwrap(PlanificatorJourney.construieste(
+            din: StareObiceiuri(obiceiuri: [obicei], instantaneeZilnice: [instantaneu]),
+            azi: azi,
+            zileViitoare: 0,
+            calendar: calendar
+        ).first(where: { calendar.isDate($0.data, inSameDayAs: ieri) }))
+
+        XCTAssertEqual(zi.stare, .necunoscuta)
+        XCTAssertEqual(zi.ratate, 0)
+    }
+
+    func testPlanificatorJourneyPastreazaAbatereaObiceiuluiNegativCuFrecventaSaptamanala() throws {
+        let calendar = calendarJourney()
+        let azi = dataJourney(2026, 12, 14, calendar: calendar)
+        let ieri = calendar.date(byAdding: .day, value: -1, to: azi)!
+        let obicei = Obicei(
+            nume: "Telefon", tip: .negativ, obiectiv: 3,
+            unitate: .sesiuni, frecventa: .saptamanala(sesiuniTinta: 3), dataCrearii: ieri
+        )
+        let instantaneu = InstantaneuZi(
+            zi: ZiCalendaristica(data: ieri, calendar: calendar),
+            intrari: [IntrareInstantaneuZi(
+                obiceiID: obicei.id,
+                tip: .negativ,
+                frecventa: obicei.frecventa,
+                rezultat: .abatere
+            )],
+            esteFinalizat: true
+        )
+
+        let zi = try XCTUnwrap(PlanificatorJourney.construieste(
+            din: StareObiceiuri(obiceiuri: [obicei], instantaneeZilnice: [instantaneu]),
+            azi: azi,
+            zileViitoare: 0,
+            calendar: calendar
+        ).first(where: { calendar.isDate($0.data, inSameDayAs: ieri) }))
+
+        XCTAssertEqual(zi.stare, .abatere)
+        XCTAssertEqual(zi.ratate, 1)
+    }
+
+    func testPlanificatorJourneyClasificaRezultatePastratePozitiveSiNegative() throws {
+        let calendar = calendarJourney()
+        let azi = dataJourney(2026, 12, 14, calendar: calendar)
+        let ieri = calendar.date(byAdding: .day, value: -1, to: azi)!
+        let pozitiv = Obicei(
+            nume: "Citit", obiectiv: 20, unitate: .minute,
+            frecventa: .zilnica, dataCrearii: ieri
+        )
+        let negativ = Obicei(
+            nume: "Telefon", tip: .negativ, obiectiv: 1,
+            unitate: .sesiuni, frecventa: .zilnica, dataCrearii: ieri
+        )
+        let snapshotSucces = InstantaneuZi(
+            zi: ZiCalendaristica(data: ieri, calendar: calendar),
+            intrari: [IntrareInstantaneuZi(obiceiID: pozitiv.id, tip: .pozitiv, frecventa: .zilnica, rezultat: .completat)],
+            esteFinalizat: true
+        )
+        let snapshotAbatere = InstantaneuZi(
+            zi: ZiCalendaristica(data: azi, calendar: calendar),
+            intrari: [IntrareInstantaneuZi(obiceiID: negativ.id, tip: .negativ, frecventa: .zilnica, rezultat: .abatere)],
+            esteFinalizat: true
+        )
+        let zile = PlanificatorJourney.construieste(
+            din: StareObiceiuri(obiceiuri: [pozitiv, negativ], instantaneeZilnice: [snapshotSucces, snapshotAbatere]),
+            azi: dataJourney(2026, 12, 15, calendar: calendar),
+            zileViitoare: 0,
+            calendar: calendar
+        )
+
+        XCTAssertEqual(zile.first(where: { calendar.isDate($0.data, inSameDayAs: ieri) })?.stare, .succes)
+        XCTAssertEqual(zile.first(where: { calendar.isDate($0.data, inSameDayAs: azi) })?.stare, .abatere)
+    }
+
+    func testPlanificatorJourneyNuDeducEsuareaDinIstoricFaraSnapshot() throws {
+        let calendar = calendarJourney()
+        let azi = dataJourney(2026, 12, 14, calendar: calendar)
+        let inceput = calendar.date(byAdding: .day, value: -2, to: azi)!
+        let obicei = Obicei(
+            nume: "Mișcare", obiectiv: 20, unitate: .minute,
+            frecventa: .zilnica, dataCrearii: inceput
+        )
+        let zi = try XCTUnwrap(PlanificatorJourney.construieste(
+            din: StareObiceiuri(obiceiuri: [obicei]),
+            azi: azi,
+            zileViitoare: 0,
+            calendar: calendar
+        ).first(where: { calendar.isDate($0.data, inSameDayAs: inceput) }))
+
+        XCTAssertEqual(zi.stare, .necunoscuta)
+        XCTAssertEqual(zi.ratate, 0)
+    }
+
+    func testPlanificatorJourneyPastreazaIstoricDePesteCinciSuteDeZile() throws {
+        let calendar = calendarJourney()
+        let azi = dataJourney(2026, 12, 14, calendar: calendar)
+        let inceput = calendar.date(byAdding: .day, value: -500, to: azi)!
+        let instantaneu = InstantaneuZi(zi: ZiCalendaristica(data: inceput, calendar: calendar))
+
+        let zile = PlanificatorJourney.construieste(
+            din: StareObiceiuri(instantaneeZilnice: [instantaneu]),
+            azi: azi,
+            zileViitoare: 0,
+            calendar: calendar
+        )
+
+        XCTAssertEqual(zile.count, 501)
+        XCTAssertEqual(zile.first?.stare, .faraObiective)
+    }
+
+    func testRamificariViitoareSuntPrevizualizariDerivateDinObiceiuriNegative() throws {
+        let calendar = calendarJourney()
+        let azi = dataJourney(2026, 12, 14, calendar: calendar)
+        let ieri = calendar.date(byAdding: .day, value: -1, to: azi)!
+        let obicei = Obicei(
+            nume: "Telefon", tip: .negativ, obiectiv: 1,
+            unitate: .sesiuni, frecventa: .zilnica, dataCrearii: ieri
+        )
+        let abatere = InstantaneuZi(
+            zi: ZiCalendaristica(data: ieri, calendar: calendar),
+            intrari: [IntrareInstantaneuZi(obiceiID: obicei.id, tip: .negativ, frecventa: .zilnica, rezultat: .abatere)]
+        )
+        let stare = StareObiceiuri(obiceiuri: [obicei], instantaneeZilnice: [abatere])
+        let zile = PlanificatorJourney.construieste(
+            din: stare,
+            azi: azi,
+            zileViitoare: 2,
+            calendar: calendar
+        )
+        let primaRamificare = try XCTUnwrap(zile.first { calendar.isDate($0.data, inSameDayAs: calendar.date(byAdding: .day, value: 1, to: azi)!) })
+
+        XCTAssertEqual(primaRamificare.ramificariPrevizualizare, 3)
+        XCTAssertEqual(stare.instantaneeZilnice, [abatere])
+    }
+
     func testSatConstruiesteCladiriDinProgresulSiPozitiileHabitEngine() throws {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(secondsFromGMT: 0)!
@@ -552,6 +731,16 @@ final class RegresiiInterfataTests: XCTestCase {
         XCTAssertEqual(cladire.nivel, 1)
         XCTAssertEqual(cladire.pozitie.x, -1.375, accuracy: 0.0001)
         XCTAssertEqual(cladire.pozitie.z, 1.1275, accuracy: 0.0001)
+    }
+
+    private func calendarJourney() -> Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        return calendar
+    }
+
+    private func dataJourney(_ an: Int, _ luna: Int, _ zi: Int, calendar: Calendar) -> Date {
+        calendar.date(from: DateComponents(year: an, month: luna, day: zi))!
     }
 }
 
@@ -624,4 +813,5 @@ final class InitializareProfilDemoTests: XCTestCase {
             forName: "com.alexpintilie.habitquest.visual-audit.\(idAudit)"
         )
     }
+
 }

@@ -86,10 +86,12 @@ struct ScenaLumeRealityKit: UIViewRepresentable {
 
         func actualizeaza(_ vedere: ARView, cu configuratie: ConfiguratieScenaLume3D) {
             guard configuratieAnterioara != configuratie else { return }
-            let esteTranzitieRegiune = configuratie.mod == .sat
-                && configuratieAnterioara?.regiuneSat != configuratie.regiuneSat
-            if esteTranzitieRegiune && animatiiActive {
-                UIView.transition(with: vedere, duration: 0.7, options: .transitionCrossDissolve) {
+            let regiuneSchimbata = configuratieAnterioara?.regiuneSat != configuratie.regiuneSat
+            let ziuaSelectataSchimbata = configuratie.mod == .journey
+                && configuratieAnterioara?.dataSelectata != configuratie.dataSelectata
+            if (regiuneSchimbata || ziuaSelectataSchimbata) && animatiiActive {
+                let durata: TimeInterval = regiuneSchimbata ? 0.65 : 0.22
+                UIView.transition(with: vedere, duration: durata, options: .transitionCrossDissolve) {
                     self.reconstruieste(configuratie, in: vedere, initial: false)
                 }
             } else {
@@ -159,8 +161,9 @@ struct ScenaLumeRealityKit: UIViewRepresentable {
                 configureazaCampVizual(pentru: .journey)
                 construiesteJourney(configuratie, in: radacina)
                 focar = SIMD3<Float>(0, 0.72, 0)
-                distantaAutomata = 5.8
+                distantaAutomata = 9.5
                 if initial { azimut = 0; elevatie = 0.12 }
+                vedere.environment.background = .color(configuratie.paleta.fundal.uiColor)
             }
 
             if initial {
@@ -650,13 +653,29 @@ struct ScenaLumeRealityKit: UIViewRepresentable {
             let vizibile = Array(toate[inceput...final])
             let selectieVizibila = selectie - inceput
 
-            let stanca = material(hex: configuratie.paleta.esteIntunecata ? 0x51566B : 0xA7A0B4)
-            let drum = material(hex: configuratie.paleta.esteIntunecata ? 0xA5A9B6 : 0xDED5C8)
-            let vegetatie = material(hex: configuratie.paleta.esteIntunecata ? 0x485B52 : 0x83A57D)
+            let estePodis = configuratie.regiuneSat == .podis
+            let stanca = material(hex: estePodis
+                ? (configuratie.paleta.esteIntunecata ? 0x46475A : 0x85859B)
+                : (configuratie.paleta.esteIntunecata ? 0x51566B : 0xA7A0B4))
+            let drum = material(hex: estePodis
+                ? (configuratie.paleta.esteIntunecata ? 0x77778B : 0xC2BECC)
+                : (configuratie.paleta.esteIntunecata ? 0xA5A9B6 : 0xDED5C8))
+            let vegetatie = material(hex: estePodis
+                ? (configuratie.paleta.esteIntunecata ? 0x46534F : 0x74867A)
+                : (configuratie.paleta.esteIntunecata ? 0x485B52 : 0x83A57D))
 
             for index in -2...2 {
-                let munte = ModelEntity(mesh: meshCon(inaltime: 3.8 + Float(abs(index)) * 0.45, raza: 1.7), materials: [stanca])
-                munte.position = SIMD3<Float>(Float(index) * 1.5, Float(index % 2) * 0.25, -2.4 - Float(abs(index)) * 0.7)
+                let inaltimeBaza: Float = estePodis ? 4.5 : 3.8
+                let razaBaza: Float = estePodis ? 1.95 : 1.7
+                let munte = ModelEntity(
+                    mesh: meshCon(inaltime: inaltimeBaza + Float(abs(index)) * 0.45, raza: razaBaza),
+                    materials: [stanca]
+                )
+                munte.position = SIMD3<Float>(
+                    Float(index) * (estePodis ? 1.75 : 1.5),
+                    Float(index % 2) * (estePodis ? 0.38 : 0.25),
+                    -2.4 - Float(abs(index)) * (estePodis ? 0.9 : 0.7)
+                )
                 radacina.addChild(munte)
             }
 
@@ -683,6 +702,10 @@ struct ScenaLumeRealityKit: UIViewRepresentable {
                     culoareNod = configuratie.paleta.progres.uiColor
                 } else if zi.areAbatere {
                     culoareNod = UIColor(hex: 0xC77961)
+                } else if zi.esteNecunoscuta {
+                    culoareNod = UIColor(white: configuratie.paleta.esteIntunecata ? 0.32 : 0.78, alpha: 1)
+                } else if zi.faraObiective {
+                    culoareNod = UIColor(white: configuratie.paleta.esteIntunecata ? 0.22 : 0.9, alpha: 1)
                 } else {
                     culoareNod = UIColor(hex: configuratie.paleta.esteIntunecata ? 0x51566B : 0xA7A0B4)
                 }
@@ -707,6 +730,39 @@ struct ScenaLumeRealityKit: UIViewRepresentable {
                     )
                     segment.orientation = simd_quatf(from: SIMD3<Float>(0, 1, 0), to: simd_normalize(delta))
                     radacina.addChild(segment)
+                }
+
+                if zi.ramificariPrevizualizare > 1, index == selectieVizibila + 1 {
+                    let culoriRamuri = [
+                        configuratie.paleta.progres.uiColor,
+                        configuratie.paleta.actiune.uiColor,
+                        UIColor(hex: 0xC77961)
+                    ]
+                    for ramura in 0..<min(3, zi.ramificariPrevizualizare) {
+                        let semn: Float = ramura.isMultiple(of: 2) ? -1 : 1
+                        let distanta = 0.68 + Float(ramura / 2) * 0.28
+                        let delta = SIMD3<Float>(semn * distanta, 0.52, 0)
+                        let lungime = simd_length(delta)
+                        let linie = ModelEntity(
+                            mesh: .generateBox(size: SIMD3<Float>(0.045, lungime, 0.045)),
+                            materials: [material(color: culoriRamuri[ramura].withAlphaComponent(0.7))]
+                        )
+                        linie.position = SIMD3<Float>(
+                            lateralitate[index - 1] + delta.x / 2,
+                            delta.y / 2,
+                            -0.73
+                        )
+                        linie.orientation = simd_quatf(from: SIMD3<Float>(0, 1, 0), to: simd_normalize(delta))
+                        radacina.addChild(linie)
+
+                        let reper = ModelEntity(
+                            mesh: .generateSphere(radius: 0.085),
+                            materials: [material(color: culoriRamuri[ramura].withAlphaComponent(0.72))]
+                        )
+                        reper.position = SIMD3<Float>(lateralitate[index - 1] + delta.x, delta.y, -0.73)
+                        reper.name = "journey-preview:\(zi.data.timeIntervalSince1970):\(ramura)"
+                        radacina.addChild(reper)
+                    }
                 }
             }
 
@@ -750,7 +806,7 @@ struct ScenaLumeRealityKit: UIViewRepresentable {
             avatar.addChild(par)
 
             let mantie = ModelEntity(mesh: .generateBox(size: SIMD3<Float>(0.66, 0.98, 0.12)), materials: [material(color: culoareMantie)])
-            mantie.position = SIMD3<Float>(0, 0.94, 0.23)
+            mantie.position = SIMD3<Float>(0, 0.94, -0.23)
             avatar.addChild(mantie)
 
             for semn in [-1.0, 1.0] {

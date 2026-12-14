@@ -17,8 +17,12 @@ struct EcranSatProgresie: View {
     @State private var gestDePanActiv = false
     @State private var gestDeZoomActiv = false
     @State private var scena3DGata = false
-    @State private var regiuneSat: RegiuneSat = .pajiste
+    @AppStorage("regiuneLume") private var regiunePersistata = RegiuneSat.pajiste.rawValue
     @State private var resetareCamera = 0
+
+    private var regiuneSat: RegiuneSat {
+        RegiuneSat(rawValue: regiunePersistata) ?? .pajiste
+    }
 
     private var obiceiuri: [Obicei] {
         gestionar.obiceiuriActive.filter { $0.tip == .pozitiv }
@@ -28,6 +32,19 @@ struct EcranSatProgresie: View {
         ZStack {
             insula
                 .ignoresSafeArea()
+
+            if !culori.intunecat {
+                LinearGradient(
+                    colors: [Color.white.opacity(0.82), Color.white.opacity(0.34), .clear],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: 132)
+                .frame(maxHeight: .infinity, alignment: .top)
+                .ignoresSafeArea(edges: .top)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
 
             VStack(alignment: .leading, spacing: 0) {
                 antet
@@ -88,9 +105,9 @@ struct EcranSatProgresie: View {
                     .fixedSize()
                 #if DEBUG
                 Menu {
-                    Picker("Regiune prototip", selection: $regiuneSat) {
+                    Picker("Regiune prototip", selection: $regiunePersistata) {
                         ForEach(RegiuneSat.allCases) { regiune in
-                            Text(regiune.nume).tag(regiune)
+                            Text(regiune.nume).tag(regiune.rawValue)
                         }
                     }
                 } label: {

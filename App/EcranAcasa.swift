@@ -82,6 +82,7 @@ struct EcranAcasa: View {
                 EcranJourneyProgresie(
                     gestionar: gestionarObiceiuri,
                     personaj: personaj,
+                    esteActiv: filaSelectata == .journey,
                     deschideAzi: { filaSelectata = .today }
                 )
                     .navigationTitle("Journey")
