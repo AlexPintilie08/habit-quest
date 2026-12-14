@@ -3,9 +3,11 @@ import SwiftUI
 
 struct EcranSatProgresie: View {
     let gestionar: GestionarObiceiuri
+    let esteActiv: Bool
 
     @Environment(\.culoriHabitQuest) private var culori
     @Environment(\.accessibilityReduceMotion) private var reduceMiscarea
+    @Environment(\.scenePhase) private var fazaAplicatie
     @AppStorage("animatiiActive") private var animatiiActive = true
     @State private var obiceiSelectat: UUID?
     @State private var scala: CGFloat = 1
@@ -14,16 +16,18 @@ struct EcranSatProgresie: View {
     @State private var deplasareLaInceputulGestului = CGSize.zero
     @State private var gestDePanActiv = false
     @State private var gestDeZoomActiv = false
+    @State private var scena3DGata = false
+    @State private var regiuneSat: RegiuneSat = .pajiste
+    @State private var resetareCamera = 0
 
     private var obiceiuri: [Obicei] {
         gestionar.obiceiuriActive.filter { $0.tip == .pozitiv }
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: SpatiiHabitQuest.sectiune) {
+        VStack(alignment: .leading, spacing: SpatiiHabitQuest.normal) {
             antet
             insula
-            indrumare
         }
         .padding(.horizontal, SpatiiHabitQuest.margineEcran)
         .padding(.top, SpatiiHabitQuest.sectiune)
@@ -57,14 +61,97 @@ struct EcranSatProgresie: View {
                     .foregroundStyle(culori.textSecundar)
             }
             Spacer()
-            Text("\(obiceiuri.count) \(obiceiuri.count == 1 ? "clădire" : "clădiri")")
-                .font(TipografieHabitQuest.detaliu.weight(.semibold))
-                .foregroundStyle(culori.textSecundar)
-                .fixedSize()
+            VStack(alignment: .trailing, spacing: SpatiiHabitQuest.mic) {
+                Text("\(obiceiuri.count) \(obiceiuri.count == 1 ? "clădire" : "clădiri")")
+                    .font(TipografieHabitQuest.detaliu.weight(.semibold))
+                    .foregroundStyle(culori.textSecundar)
+                    .fixedSize()
+                #if DEBUG
+                Menu {
+                    Picker("Regiune prototip", selection: $regiuneSat) {
+                        ForEach(RegiuneSat.allCases) { regiune in
+                            Text(regiune.nume).tag(regiune)
+                        }
+                    }
+                } label: {
+                    Label(regiuneSat.nume, systemImage: "map")
+                        .font(TipografieHabitQuest.detaliu)
+                        .foregroundStyle(culori.actiune)
+                }
+                .accessibilityLabel("Schimbă regiunea prototipului")
+                #endif
+            }
         }
     }
 
+    private var configuratieScena: ConfiguratieScenaLume3D {
+        ConfiguratieScenaLume3D(
+            mod: .sat,
+            cladiri: ConstructorLume3D.cladiri(din: gestionar.stare, la: Date()),
+            noduri: [],
+            dataSelectata: Calendar.autoupdatingCurrent.startOfDay(for: Date()),
+            personaj: Personaj(),
+            paleta: PaletaScenaLume3D(culori: culori),
+            regiuneSat: regiuneSat,
+            idConstructieSelectata: obiceiSelectat
+        )
+    }
+
     private var insula: some View {
+        GeometryReader { geometrie in
+            ZStack(alignment: .topTrailing) {
+                RoundedRectangle(cornerRadius: 28, style: .continuous)
+                    .fill(culori.suprafataSecundara)
+
+                insulaFallback
+                    .frame(width: geometrie.size.width, height: geometrie.size.height)
+                    .opacity(scena3DGata ? 0 : 1)
+                    .allowsHitTesting(!scena3DGata)
+
+                ScenaLumeRealityKit(
+                    configuratie: configuratieScena,
+                    resetareCamera: resetareCamera,
+                    esteActiva: esteActiv && fazaAplicatie == .active,
+                    animatiiActive: animatiiActive && !reduceMiscarea,
+                    selecteazaObicei: { obiceiSelectat = $0 },
+                    onSceneReady: { scena3DGata = true }
+                )
+                .frame(width: geometrie.size.width, height: geometrie.size.height)
+                .opacity(scena3DGata ? 1 : 0)
+                .accessibilityLabel("Satul construit pe țestoasă. Atinge o clădire pentru detalii.")
+
+                Button {
+                    resetareCamera += 1
+                    scala = 1
+                    deplasare = .zero
+                } label: {
+                    Image(systemName: "arrow.up.left.and.arrow.down.right")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(width: SpatiiHabitQuest.zonaInteractivaMinima, height: SpatiiHabitQuest.zonaInteractivaMinima)
+                        .background(.regularMaterial, in: Circle())
+                }
+                .buttonStyle(.plain)
+                .padding(SpatiiHabitQuest.normal)
+                .accessibilityLabel("Încadrează satul")
+
+                if obiceiuri.isEmpty {
+                    Label("Țestoasa așteaptă primul obicei", systemImage: "leaf")
+                        .font(TipografieHabitQuest.detaliu.weight(.medium))
+                        .padding(.horizontal, SpatiiHabitQuest.normal)
+                        .padding(.vertical, SpatiiHabitQuest.compact)
+                        .background(.regularMaterial, in: Capsule())
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                        .padding(SpatiiHabitQuest.normal)
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+            .accessibilityElement(children: .contain)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(minHeight: 430)
+    }
+
+    private var insulaFallback: some View {
         GeometryReader { geometrie in
             let amprentaInsulei = min(CGFloat(1.3), 0.72 + CGFloat(obiceiuri.count) * 0.045)
             let cameraAutomata = max(CGFloat(0.72), 1 - CGFloat(max(0, obiceiuri.count - 6)) * 0.025
@@ -137,7 +224,7 @@ struct EcranSatProgresie: View {
                     .onEnded { _ in gestDeZoomActiv = false }
             )
         }
-        .frame(height: 390)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay(alignment: .topTrailing) {
             Button {
                 if animatiiActive && !reduceMiscarea {
@@ -205,24 +292,6 @@ struct EcranSatProgresie: View {
         let x = min(0.84, max(0.16, 0.5 + (pozitieSalvata.x - 0.5) * dispersie))
         let y = min(0.83, max(0.17, 0.5 + (pozitieSalvata.y - 0.5) * dispersie))
         return CGPoint(x: x, y: y)
-    }
-
-    private var indrumare: some View {
-        VStack(alignment: .leading, spacing: SpatiiHabitQuest.compact) {
-            Text("Progresul clădirilor")
-                .font(TipografieHabitQuest.accent)
-                .foregroundStyle(culori.textPrincipal)
-                .accessibilityAddTraits(.isHeader)
-            Text("Clădirile pornesc ca ruine. Pragurile cumulate le ridică, iar două zile ratate la rând pot degrada treptat construcția. Progresul anterior rămâne păstrat.")
-                .font(TipografieHabitQuest.secundar)
-                .foregroundStyle(culori.textSecundar)
-            if let urmatorul = obiceiuri.compactMap({ gestionar.progres(pentru: $0.id)?.pragUrmator }).min() {
-                Text("Următorul prag disponibil: \(urmatorul) reușite înregistrate.")
-                    .font(TipografieHabitQuest.detaliu)
-                    .foregroundStyle(culori.actiune)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func detalii(_ obicei: Obicei, progres: ProgresObicei) -> some View {

@@ -485,4 +485,72 @@ final class RegresiiInterfataTests: XCTestCase {
         )
         XCTAssertTrue(PoliticaChecklistJourney.obiceiuriNegative(din: [pozitive]).isEmpty)
     }
+
+    func testSatConstruiesteCladiriDinProgresulSiPozitiileHabitEngine() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let azi = calendar.date(from: DateComponents(year: 2026, month: 12, day: 14))!
+        let obiceiID = UUID()
+        let obicei = Obicei(
+            id: obiceiID,
+            nume: "Mișcare",
+            tip: .pozitiv,
+            categorie: .activitateFizica,
+            obiectiv: 20,
+            unitate: .minute,
+            frecventa: .zilnica,
+            dataCrearii: calendar.date(byAdding: .day, value: -10, to: azi)!
+        )
+        let zileCompletate = [-3, -2, -1].map { decalaj in
+            CompletareObicei(
+                obiceiID: obiceiID,
+                zi: ZiCalendaristica(
+                    data: calendar.date(byAdding: .day, value: decalaj, to: azi)!,
+                    calendar: calendar
+                )
+            )
+        }
+        let pozitie = PozitieCladireObicei(
+            obiceiID: obiceiID,
+            x: 0.25,
+            y: 0.75,
+            tipCladire: .arena
+        )
+        let stare = StareObiceiuri(
+            obiceiuri: [
+                obicei,
+                Obicei(
+                    nume: "Arhivat",
+                    tip: .pozitiv,
+                    obiectiv: 10,
+                    unitate: .minute,
+                    frecventa: .zilnica,
+                    dataCrearii: azi,
+                    esteActiv: false
+                ),
+                Obicei(
+                    nume: "Obicei negativ",
+                    tip: .negativ,
+                    obiectiv: 1,
+                    unitate: .sesiuni,
+                    frecventa: .zilnica,
+                    dataCrearii: azi
+                )
+            ],
+            completari: zileCompletate,
+            pozitiiCladiri: [pozitie]
+        )
+
+        let cladiri = ConstructorLume3D.cladiri(din: stare, la: azi, calendar: calendar)
+        let cladire = try XCTUnwrap(cladiri.first)
+        let progresReal = MotorProgresObicei.calculeaza(pentru: obicei, in: stare, la: azi, calendar: calendar)
+
+        XCTAssertEqual(cladiri.count, 1)
+        XCTAssertEqual(cladire.id, obiceiID)
+        XCTAssertEqual(cladire.tip, .arena)
+        XCTAssertEqual(cladire.nivel, progresReal.nivelCladire)
+        XCTAssertEqual(cladire.nivel, 1)
+        XCTAssertEqual(cladire.pozitie.x, -1.375, accuracy: 0.0001)
+        XCTAssertEqual(cladire.pozitie.z, 1.1275, accuracy: 0.0001)
+    }
 }

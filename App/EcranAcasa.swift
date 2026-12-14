@@ -61,7 +61,10 @@ struct EcranAcasa: View {
             .tag(FilaAcasa.today)
 
             NavigationStack {
-                EcranSatProgresie(gestionar: gestionarObiceiuri)
+                EcranSatProgresie(
+                    gestionar: gestionarObiceiuri,
+                    esteActiv: filaSelectata == .sat
+                )
                     .navigationTitle("Sat")
             }
                 .tabItem {

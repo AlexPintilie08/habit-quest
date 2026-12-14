@@ -11,6 +11,7 @@ struct PozitieLume3D: Codable, Equatable {
 enum TipCladireLume3D: String, Equatable {
     case casa
     case fantana
+    case arena
     case atelier
     case biblioteca
     case sanctuar
@@ -47,6 +48,19 @@ struct NodJourneyLume3D: Identifiable, Equatable {
 enum ModScenaLume3D: Equatable {
     case sat
     case journey
+}
+
+enum RegiuneSat: String, CaseIterable, Identifiable, Equatable {
+    case pajiste
+    case podis
+
+    var id: String { rawValue }
+    var nume: String {
+        switch self {
+        case .pajiste: "Pajiștea luminoasă"
+        case .podis: "Ținutul de piatră"
+        }
+    }
 }
 
 struct CuloareScenaLume3D: Equatable {
@@ -113,6 +127,7 @@ struct ConfiguratieScenaLume3D: Equatable {
     let dataSelectata: Date
     let personaj: Personaj
     let paleta: PaletaScenaLume3D
+    var regiuneSat: RegiuneSat = .pajiste
     var idConstructieSelectata: UUID?
 
     var razaSatului: Float {
@@ -124,22 +139,25 @@ struct ConfiguratieScenaLume3D: Equatable {
 }
 
 enum ConstructorLume3D {
-    private static let cheiePozitii = "habitQuestPozitiiConstructiiLume3D"
-
     static func cladiri(
         din stare: StareObiceiuri,
         la data: Date,
-        calendar: Calendar = .autoupdatingCurrent,
-        defaults: UserDefaults = .standard
+        calendar: Calendar = .autoupdatingCurrent
     ) -> [CladireLume3D] {
         let obiceiuri = stare.obiceiuri
-            .filter { $0.tip == .pozitiv }
+            .filter { $0.tip == .pozitiv && $0.esteActiv }
             .sorted { $0.id.uuidString < $1.id.uuidString }
-        let pozitii = pozitii(pentru: obiceiuri.map(\.id), defaults: defaults)
+        let pozitii = Dictionary(uniqueKeysWithValues: stare.pozitiiCladiri.map { ($0.obiceiID, $0) })
+        let extindere = Float(max(5.5, 5.5 * sqrt(Double(max(6, obiceiuri.count)) / 6)))
         let azi = calendar.startOfDay(for: data)
 
-        return obiceiuri.compactMap { obicei in
-            guard let pozitie = pozitii[obicei.id] else { return nil }
+        return obiceiuri.enumerated().map { index, obicei in
+            let pozitieSalvata = pozitii[obicei.id]
+            let coordonate = pozitieSalvata.map { (x: $0.x, y: $0.y) } ?? pozitieDeterminista(index)
+            let pozitie = PozitieLume3D(
+                x: Float(coordonate.x - 0.5) * extindere,
+                z: Float(coordonate.y - 0.5) * extindere * 0.82
+            )
             let completari = Set(stare.completari
                 .filter { $0.obiceiID == obicei.id }
                 .compactMap { $0.zi.data(in: calendar) }
@@ -148,23 +166,17 @@ enum ConstructorLume3D {
             let inceputSaptamana = intervalSaptamana?.start ?? calendar.date(byAdding: .day, value: -6, to: azi) ?? azi
             let numarSaptamana = completari.filter { $0 >= inceputSaptamana && $0 <= azi }.count
             let tinta = obiectivSaptamanal(pentru: obicei.frecventa)
-            let nivel = nivelSaptamanal(
-                pentru: obicei,
-                completari: completari,
-                data: azi,
-                calendar: calendar,
-                tinta: tinta
-            )
+            let progres = MotorProgresObicei.calculeaza(pentru: obicei, in: stare, la: azi, calendar: calendar)
 
             return CladireLume3D(
                 id: obicei.id,
                 nume: obicei.nume,
-                tip: tipCladire(pentru: obicei),
+                tip: tipCladire(pentru: obicei, pozitie: pozitieSalvata),
                 pozitie: pozitie,
                 completariSaptamana: numarSaptamana,
                 obiectivSaptamana: tinta,
-                nivel: nivel,
-                esteActiva: obicei.esteActiv
+                nivel: progres.nivelCladire,
+                esteActiva: true
             )
         }
     }
@@ -229,59 +241,20 @@ enum ConstructorLume3D {
         return inceput...sfarsit
     }
 
-    private static func pozitii(
-        pentru iduri: [UUID],
-        defaults: UserDefaults
-    ) -> [UUID: PozitieLume3D] {
-        var salvate = defaults.data(forKey: cheiePozitii)
-            .flatMap { try? JSONDecoder().decode([String: PozitieLume3D].self, from: $0) } ?? [:]
-        let iduriCurente = Set(iduri.map(\.uuidString))
-        salvate = salvate.filter { iduriCurente.contains($0.key) }
-        var ocupate = Array(salvate.values)
-
-        for id in iduri where salvate[id.uuidString] == nil {
-            var index = ocupate.count
-            var candidat: PozitieLume3D
-            repeat {
-                let unghi = Float(index) * 2.3999632
-                let raza = 1.15 + 0.78 * sqrt(Float(index))
-                candidat = PozitieLume3D(x: cos(unghi) * raza, z: sin(unghi) * raza)
-                index += 1
-            } while ocupate.contains(where: { distanta($0, candidat) < 1.18 })
-            salvate[id.uuidString] = candidat
-            ocupate.append(candidat)
-        }
-
-        if let date = try? JSONEncoder().encode(salvate) {
-            defaults.set(date, forKey: cheiePozitii)
-        }
-
-        return Dictionary(uniqueKeysWithValues: iduri.compactMap { id in
-            salvate[id.uuidString].map { (id, $0) }
-        })
+    private static func pozitieDeterminista(_ index: Int) -> (x: Double, y: Double) {
+        let unghi = Double(index) * 2.399963229728653
+        let raza = min(0.32, 0.13 + sqrt(Double(index + 1)) * 0.055)
+        return (0.5 + cos(unghi) * raza, 0.5 + sin(unghi) * raza * 0.62)
     }
 
-    private static func distanta(_ primul: PozitieLume3D, _ alDoilea: PozitieLume3D) -> Float {
-        let x = primul.x - alDoilea.x
-        let z = primul.z - alDoilea.z
-        return sqrt(x * x + z * z)
-    }
-
-    private static func tipCladire(pentru obicei: Obicei) -> TipCladireLume3D {
-        let nume = obicei.nume.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
-        if ["apa", "hidr", "bea"].contains(where: nume.contains) { return .fantana }
-        if ["cit", "lect", "invata", "stud"].contains(where: nume.contains) { return .biblioteca }
-        if ["misc", "sport", "alerg", "antren"].contains(where: nume.contains) { return .atelier }
-        if ["medit", "respir", "jurnal", "rugaci"].contains(where: nume.contains) { return .sanctuar }
-        if ["gradin", "plante", "creat", "desen"].contains(where: nume.contains) { return .gradina }
-
-        switch obicei.categorie {
-        case .activitateFizica: return .atelier
-        case .invatare: return .biblioteca
-        case .disciplina: return .sanctuar
-        case .sanatate: return .fantana
-        case .creativitate: return .gradina
-        case nil: return .casa
+    private static func tipCladire(pentru obicei: Obicei, pozitie: PozitieCladireObicei?) -> TipCladireLume3D {
+        switch pozitie?.tipCladire ?? .recomandat(pentru: obicei.categorie) {
+        case .arena: .arena
+        case .biblioteca: .biblioteca
+        case .sanctuar: .sanctuar
+        case .fantana: .fantana
+        case .atelier: .atelier
+        case .locuinta: .casa
         }
     }
 
@@ -290,31 +263,6 @@ enum ConstructorLume3D {
         case .zilnica: 7
         case let .saptamanala(sesiuniTinta): max(1, min(7, sesiuniTinta))
         }
-    }
-
-    private static func nivelSaptamanal(
-        pentru obicei: Obicei,
-        completari: Set<Date>,
-        data: Date,
-        calendar: Calendar,
-        tinta: Int
-    ) -> Int {
-        guard let intervalCurent = calendar.dateInterval(of: .weekOfYear, for: data) else { return 0 }
-        let numarCurent = completari.filter { $0 >= intervalCurent.start && $0 <= data }.count
-        guard numarCurent >= tinta else { return 0 }
-
-        var nivel = 1
-        var interval = intervalCurent
-        while nivel < 3,
-              let inceput = calendar.date(byAdding: .weekOfYear, value: -1, to: interval.start),
-              let anterior = calendar.dateInterval(of: .weekOfYear, for: inceput) {
-            if calendar.startOfDay(for: anterior.end) < calendar.startOfDay(for: obicei.dataCrearii) { break }
-            let numar = completari.filter { $0 >= anterior.start && $0 < interval.start }.count
-            guard numar >= tinta else { break }
-            nivel += 1
-            interval = anterior
-        }
-        return nivel
     }
 
     private static func areTargetNerespectat(
