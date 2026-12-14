@@ -25,16 +25,36 @@ struct EcranSatProgresie: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: SpatiiHabitQuest.normal) {
-            antet
+        ZStack {
             insula
+                .ignoresSafeArea()
+
+            VStack(alignment: .leading, spacing: 0) {
+                antet
+                    .padding(.horizontal, SpatiiHabitQuest.margineEcran)
+                    .padding(.top, SpatiiHabitQuest.sectiune)
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: 700, maxHeight: .infinity, alignment: .top)
+            .frame(maxWidth: .infinity)
         }
-        .padding(.horizontal, SpatiiHabitQuest.margineEcran)
-        .padding(.top, SpatiiHabitQuest.sectiune)
-        .padding(.bottom, SpatiiHabitQuest.normal)
-        .frame(maxWidth: 700, maxHeight: .infinity, alignment: .top)
-        .frame(maxWidth: .infinity)
         .background(culori.fundalPrincipal.ignoresSafeArea())
+        .overlay(alignment: .topTrailing) {
+            butonIncadrare
+                .padding(.trailing, SpatiiHabitQuest.margineEcran)
+                .padding(.top, 112)
+        }
+        .overlay(alignment: .bottom) {
+            if obiceiuri.isEmpty {
+                Label("Țestoasa așteaptă primul obicei", systemImage: "leaf")
+                    .font(TipografieHabitQuest.detaliu.weight(.medium))
+                    .padding(.horizontal, SpatiiHabitQuest.normal)
+                    .padding(.vertical, SpatiiHabitQuest.compact)
+                    .background(.regularMaterial, in: Capsule())
+                    .padding(.bottom, SpatiiHabitQuest.normal)
+                    .accessibilityLabel("Insula așteaptă un obicei pozitiv pentru a începe construcția.")
+            }
+        }
         .toolbar(.hidden, for: .navigationBar)
         .sheet(isPresented: Binding(
             get: { obiceiSelectat != nil },
@@ -82,6 +102,9 @@ struct EcranSatProgresie: View {
                 #endif
             }
         }
+        .padding(.horizontal, SpatiiHabitQuest.normal)
+        .padding(.vertical, SpatiiHabitQuest.compact)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: RazeHabitQuest.suprafata, style: .continuous))
     }
 
     private var configuratieScena: ConfiguratieScenaLume3D {
@@ -97,12 +120,26 @@ struct EcranSatProgresie: View {
         )
     }
 
+    private var butonIncadrare: some View {
+        Button {
+            resetareCamera += 1
+            scala = 1
+            scalaLaInceputulGestului = 1
+            deplasare = .zero
+            deplasareLaInceputulGestului = .zero
+        } label: {
+            Image(systemName: "arrow.up.left.and.arrow.down.right")
+                .font(.subheadline.weight(.semibold))
+                .frame(width: SpatiiHabitQuest.zonaInteractivaMinima, height: SpatiiHabitQuest.zonaInteractivaMinima)
+                .background(.regularMaterial, in: Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Încadrează satul")
+    }
+
     private var insula: some View {
         GeometryReader { geometrie in
             ZStack(alignment: .topTrailing) {
-                RoundedRectangle(cornerRadius: 28, style: .continuous)
-                    .fill(culori.suprafataSecundara)
-
                 insulaFallback
                     .frame(width: geometrie.size.width, height: geometrie.size.height)
                     .opacity(scena3DGata ? 0 : 1)
@@ -120,31 +157,7 @@ struct EcranSatProgresie: View {
                 .opacity(scena3DGata ? 1 : 0)
                 .accessibilityLabel("Satul construit pe țestoasă. Atinge o clădire pentru detalii.")
 
-                Button {
-                    resetareCamera += 1
-                    scala = 1
-                    deplasare = .zero
-                } label: {
-                    Image(systemName: "arrow.up.left.and.arrow.down.right")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(width: SpatiiHabitQuest.zonaInteractivaMinima, height: SpatiiHabitQuest.zonaInteractivaMinima)
-                        .background(.regularMaterial, in: Circle())
-                }
-                .buttonStyle(.plain)
-                .padding(SpatiiHabitQuest.normal)
-                .accessibilityLabel("Încadrează satul")
-
-                if obiceiuri.isEmpty {
-                    Label("Țestoasa așteaptă primul obicei", systemImage: "leaf")
-                        .font(TipografieHabitQuest.detaliu.weight(.medium))
-                        .padding(.horizontal, SpatiiHabitQuest.normal)
-                        .padding(.vertical, SpatiiHabitQuest.compact)
-                        .background(.regularMaterial, in: Capsule())
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                        .padding(SpatiiHabitQuest.normal)
-                }
             }
-            .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
             .accessibilityElement(children: .contain)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -158,8 +171,8 @@ struct EcranSatProgresie: View {
             )
             let latimeEticheta = min(116, geometrie.size.width * 0.30)
             ZStack {
-                RoundedRectangle(cornerRadius: 28, style: .continuous)
-                    .fill(culori.suprafataSecundara)
+                Rectangle()
+                    .fill(culori.fundalPrincipal)
 
                 ForEach(0..<3) { index in
                     FormaInsula()
@@ -197,7 +210,7 @@ struct EcranSatProgresie: View {
             .offset(deplasare)
             .frame(width: geometrie.size.width, height: geometrie.size.height)
             .clipped()
-            .contentShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+            .contentShape(Rectangle())
             .gesture(
                 DragGesture(minimumDistance: 8)
                     .onChanged { valoare in
@@ -225,31 +238,6 @@ struct EcranSatProgresie: View {
             )
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .overlay(alignment: .topTrailing) {
-            Button {
-                if animatiiActive && !reduceMiscarea {
-                    withAnimation(.easeInOut(duration: 0.22)) {
-                        scala = 1
-                        deplasare = .zero
-                        scalaLaInceputulGestului = 1
-                        deplasareLaInceputulGestului = .zero
-                    }
-                } else {
-                    scala = 1
-                    deplasare = .zero
-                    scalaLaInceputulGestului = 1
-                    deplasareLaInceputulGestului = .zero
-                }
-            } label: {
-                Image(systemName: "arrow.up.left.and.arrow.down.right")
-                    .font(.subheadline.weight(.semibold))
-                    .frame(width: SpatiiHabitQuest.zonaInteractivaMinima, height: SpatiiHabitQuest.zonaInteractivaMinima)
-                    .background(culori.suprafataSecundara, in: Circle())
-            }
-            .buttonStyle(.plain)
-            .padding(SpatiiHabitQuest.normal)
-            .accessibilityLabel("Încadrează insula")
-        }
         .overlay {
             if obiceiuri.isEmpty {
                 ContentUnavailableView(

@@ -145,9 +145,10 @@ struct ScenaLumeRealityKit: UIViewRepresentable {
 
             switch configuratie.mod {
             case .sat:
+                configureazaCampVizual(pentru: .sat)
                 construiesteSat(configuratie, in: radacina)
                 focar = SIMD3<Float>(0, -1.5, 0)
-                distantaAutomata = max(7.5, configuratie.razaSatului * 2.5)
+                distantaAutomata = max(8.5, configuratie.razaSatului * factorIncadrareSat)
                 if initial { azimut = 0.34; elevatie = 0.62 }
                 if let idSelectat = configuratie.idConstructieSelectata,
                    let constructie = configuratie.cladiri.first(where: { $0.id == idSelectat }) {
@@ -155,6 +156,7 @@ struct ScenaLumeRealityKit: UIViewRepresentable {
                     if initial { distantaCamera = max(4.5, distantaAutomata * 0.72) }
                 }
             case .journey:
+                configureazaCampVizual(pentru: .journey)
                 construiesteJourney(configuratie, in: radacina)
                 focar = SIMD3<Float>(0, 0.72, 0)
                 distantaAutomata = 5.8
@@ -175,6 +177,24 @@ struct ScenaLumeRealityKit: UIViewRepresentable {
                 }
             }
             actualizeazaCamera()
+        }
+
+        private var factorIncadrareSat: Float {
+            if #available(iOS 18.0, *) { return 2.6 }
+            return 4.4
+        }
+
+        private func configureazaCampVizual(pentru mod: ModScenaLume3D) {
+            var componenta = camera.camera
+            componenta.fieldOfViewInDegrees = 60
+            if #available(iOS 18.0, *) {
+                componenta.fieldOfViewOrientation = mod == .sat ? .horizontal : .vertical
+            } else if mod == .sat {
+                // iOS 17 nu expune orientarea FOV; mărește vederea verticală pentru a
+                // compensa lățimea redusă a ecranului portret.
+                componenta.fieldOfViewInDegrees = 80
+            }
+            camera.camera = componenta
         }
 
         private func adaugaGesturi(la vedere: ARView) {
