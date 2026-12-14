@@ -26,6 +26,7 @@ struct EcranAdaugaObicei: View {
     @State private var unitate = UnitateObiectiv.minute
     @State private var dificultate = DificultateObicei.usor
     @State private var categorie: CategorieObicei?
+    @State private var detaliiAvansateDeschise: Bool
     @State private var tipObicei = TipObicei.pozitiv
     @State private var tipFrecventa = TipFrecventaSelectata.zilnica
     @State private var sesiuniPeSaptamana = 3
@@ -40,6 +41,7 @@ struct EcranAdaugaObicei: View {
         _dificultate = State(initialValue: obicei?.dificultate ?? .usor)
         _categorie = State(initialValue: obicei?.categorie)
         _tipObicei = State(initialValue: obicei?.tip ?? .pozitiv)
+        _detaliiAvansateDeschise = State(initialValue: obicei != nil)
 
         if case let .saptamanala(sesiuniTinta)? = obicei?.frecventa {
             _tipFrecventa = State(initialValue: .saptamanala)
@@ -86,17 +88,28 @@ struct EcranAdaugaObicei: View {
             .listRowBackground(culori.suprafataSecundara)
 
             Section {
-                Picker("Categorie", selection: $categorie) {
-                    Text("Neclasificată").tag(CategorieObicei?.none)
-                    ForEach(CategorieObicei.allCases) { categorie in
-                        Text(categorie.titlu).tag(Optional(categorie))
+                DisclosureGroup(isExpanded: $detaliiAvansateDeschise) {
+                    Picker("Categorie", selection: $categorie) {
+                        Text("Neclasificată").tag(CategorieObicei?.none)
+                        ForEach(CategorieObicei.allCases) { categorie in
+                            Text(categorie.titlu).tag(Optional(categorie))
+                        }
                     }
+                    .pickerStyle(.menu)
+
+                    if obiceiID == nil {
+                        Picker("Dificultate", selection: $dificultate) {
+                            ForEach(DificultateObicei.allCases) { nivel in
+                                Text(nivel.titlu).tag(nivel)
+                            }
+                        }
+                        .pickerStyle(.menu)
+                    }
+                } label: {
+                    Label("Detalii opționale", systemImage: "slider.horizontal.3")
                 }
-                .pickerStyle(.menu)
-            } header: {
-                Text("Atribut")
             } footer: {
-                Text("Categoria leagă obiceiul de statisticile personajului.")
+                Text("Categoria leagă obiceiul de statisticile personajului. Dificultatea nu schimbă acordarea actuală a XP-ului.")
                     .foregroundStyle(culori.textSecundar)
             }
             .listRowBackground(culori.suprafataSecundara)
@@ -137,23 +150,6 @@ struct EcranAdaugaObicei: View {
             }
             .listRowBackground(culori.suprafataSecundara)
 
-            if obiceiID == nil {
-                Section {
-                    Picker("Dificultate", selection: $dificultate) {
-                        ForEach(DificultateObicei.allCases) { nivel in
-                            Text(nivel.titlu).tag(nivel)
-                        }
-                    }
-                    .pickerStyle(.menu)
-                } header: {
-                    Text("Dificultate")
-                } footer: {
-                    Text("Dificultatea se păstrează ca atribut al obiceiului. XP-ul actual se acordă la pragurile de consecvență, nu în funcție de dificultate.")
-                        .foregroundStyle(culori.textSecundar)
-                }
-                .listRowBackground(culori.suprafataSecundara)
-            }
-
             Section("Frecvență") {
                 Picker("Frecvență", selection: $tipFrecventa) {
                     Text("Zilnic").tag(TipFrecventaSelectata.zilnica)
@@ -189,6 +185,10 @@ struct EcranAdaugaObicei: View {
             }
         }
         .alertaOperatie("Obiceiul nu a putut fi salvat", mesaj: $eroareAfisata)
+        .task {
+            guard obiceiID == nil else { return }
+            campFocalizat = .nume
+        }
     }
 
     private func mesajValidare(_ mesaj: LocalizedStringKey) -> some View {
