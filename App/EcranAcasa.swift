@@ -1,7 +1,7 @@
 import MotorObiceiuri
 import SwiftUI
 
-private enum FilaAcasa: Hashable {
+enum FilaAcasa: String, Hashable {
     case today
     case sat
     case journey
@@ -29,12 +29,14 @@ struct EcranAcasa: View {
         autentificare: GestionarAutentificare? = nil,
         esteDemo: Bool = false,
         iesireDemo: @escaping () -> Void = {},
-        profilLocal: ProfilLocalHabitQuest
+        profilLocal: ProfilLocalHabitQuest,
+        initialTab: FilaAcasa = .today
     ) {
         self.autentificare = autentificare
         self.esteDemo = esteDemo
         self.iesireDemo = iesireDemo
         self.profilLocal = profilLocal
+        _filaSelectata = State(initialValue: initialTab)
         let gestionar = GestionarObiceiuri(
             depozit: StocareObiceiuriJSON(fisier: profilLocal.fisierObiceiuri)
         )
