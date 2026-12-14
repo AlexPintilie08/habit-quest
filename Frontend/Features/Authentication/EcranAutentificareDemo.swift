@@ -56,24 +56,39 @@ struct EcranAutentificare: View {
                     .padding(.bottom, SpatiiHabitQuest.sectiune)
 
                     VStack(spacing: SpatiiHabitQuest.normal) {
-                        TextField("Email", text: $email)
+                        campAutentificare(
+                            TextField(
+                                "Email",
+                                text: $email,
+                                prompt: Text("Email").foregroundStyle(culori.textSecundar)
+                            )
+                        )
                             .textContentType(.emailAddress)
                             .keyboardType(.emailAddress)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
                             .submitLabel(.next)
-                            .textFieldStyle(.roundedBorder)
 
-                        SecureField("Parolă", text: $parola)
+                        campAutentificare(
+                            SecureField(
+                                "Parolă",
+                                text: $parola,
+                                prompt: Text("Parolă").foregroundStyle(culori.textSecundar)
+                            )
+                        )
                             .textContentType(esteInregistrare ? .newPassword : .password)
                             .submitLabel(esteInregistrare ? .next : .go)
-                            .textFieldStyle(.roundedBorder)
 
                         if esteInregistrare {
-                            SecureField("Confirmă parola", text: $confirmaParola)
+                            campAutentificare(
+                                SecureField(
+                                    "Confirmă parola",
+                                    text: $confirmaParola,
+                                    prompt: Text("Confirmă parola").foregroundStyle(culori.textSecundar)
+                                )
+                            )
                                 .textContentType(.newPassword)
                                 .submitLabel(.go)
-                                .textFieldStyle(.roundedBorder)
                         }
 
                         if let mesaj = autentificare.mesaj {
@@ -96,12 +111,11 @@ struct EcranAutentificare: View {
 
                         butonAutentificare
 
-                        if !esteInregistrare {
+                        if !esteInregistrare && autentificare.esteConfigurat {
                             Button("Ai uitat parola?") {
                                 autentificare.curataMesajul()
                                 afiseazaResetare = true
                             }
-                            .disabled(!autentificare.esteConfigurat)
                         }
 
                         Button(esteInregistrare ? "Am deja un cont" : "Creează un cont") {
@@ -147,7 +161,9 @@ struct EcranAutentificare: View {
     }
 
     private var butonAutentificare: some View {
-        Button {
+        let esteDisponibil = formularValid && !autentificare.proceseaza && autentificare.esteConfigurat
+
+        return Button {
             FeedbackHabitQuest.reda(.selectie, activ: vibratiiActive)
             Task {
                 if esteInregistrare {
@@ -166,12 +182,30 @@ struct EcranAutentificare: View {
                 }
             }
             .frame(maxWidth: .infinity, minHeight: SpatiiHabitQuest.zonaInteractivaMinima)
-            .foregroundStyle(culori.textPeAccent)
+            .foregroundStyle(esteDisponibil ? culori.textPeAccent : culori.textPrincipal)
         }
         .buttonStyle(.borderedProminent)
         .controlSize(.large)
-        .tint(culori.actiune)
-        .disabled(!formularValid || autentificare.proceseaza || !autentificare.esteConfigurat)
+        .tint(esteDisponibil ? culori.actiune : culori.suprafataAlternativa)
+        .disabled(!esteDisponibil)
+    }
+
+    private func campAutentificare<Camp: View>(_ camp: Camp) -> some View {
+        camp
+            .font(TipografieHabitQuest.corp)
+            .foregroundStyle(culori.textPrincipal)
+            .tint(culori.actiune)
+            .textFieldStyle(.plain)
+            .padding(.horizontal, SpatiiHabitQuest.normal)
+            .frame(minHeight: SpatiiHabitQuest.zonaInteractivaMinima)
+            .background(
+                culori.suprafataSecundara,
+                in: RoundedRectangle(cornerRadius: RazeHabitQuest.control)
+            )
+            .overlay {
+                RoundedRectangle(cornerRadius: RazeHabitQuest.control)
+                    .stroke(culori.separator, lineWidth: 0.7)
+            }
     }
 }
 
