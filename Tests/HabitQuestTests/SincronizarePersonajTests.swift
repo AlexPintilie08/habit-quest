@@ -554,3 +554,74 @@ final class RegresiiInterfataTests: XCTestCase {
         XCTAssertEqual(cladire.pozitie.z, 1.1275, accuracy: 0.0001)
     }
 }
+
+@MainActor
+final class InitializareProfilDemoTests: XCTestCase {
+    func testInitializareaRadaciniiDemoScrieDateleSiLePastreazaLaRelansare() throws {
+        let profil = ProfilLocalHabitQuest.auditDemo(id: "sprint04-\(UUID().uuidString)")
+        defer { curata(profil) }
+        _ = EcranAcasa(esteDemo: true, profilLocal: profil)
+
+        let dupaPornire = GestionarObiceiuri(
+            depozit: StocareObiceiuriJSON(fisier: profil.fisierObiceiuri)
+        )
+        XCTAssertEqual(dupaPornire.stare.obiceiuri.count, 16)
+        XCTAssertEqual(dupaPornire.stare.instantaneeZilnice.count, 180)
+        XCTAssertTrue(profil.defaults.bool(forKey: InitializatorProfilDemo.cheiePreferinta))
+
+        _ = EcranAcasa(esteDemo: true, profilLocal: profil)
+        let dupaRelansare = GestionarObiceiuri(
+            depozit: StocareObiceiuriJSON(fisier: profil.fisierObiceiuri)
+        )
+        XCTAssertEqual(dupaRelansare.stare.obiceiuri.count, 16)
+        XCTAssertEqual(dupaRelansare.stare.instantaneeZilnice.count, 180)
+    }
+
+    func testDateleExistenteNuSuntSuprascriseLaPrimaInitializare() throws {
+        let profil = ProfilLocalHabitQuest.auditDemo(id: "sprint04-existing-\(UUID().uuidString)")
+        defer { curata(profil) }
+        let gestionar = GestionarObiceiuri(
+            depozit: StocareObiceiuriJSON(fisier: profil.fisierObiceiuri)
+        )
+        let rezultat = gestionar.creeazaObicei(
+            nume: "Obiceiul meu",
+            obiectiv: 1,
+            unitate: .sesiuni,
+            frecventa: .zilnica
+        )
+        guard case .success = rezultat else { return XCTFail("Nu s-a putut pregăti fixture-ul local.") }
+
+        _ = EcranAcasa(esteDemo: true, profilLocal: profil)
+        let reloaded = GestionarObiceiuri(
+            depozit: StocareObiceiuriJSON(fisier: profil.fisierObiceiuri)
+        )
+        XCTAssertEqual(reloaded.stare.obiceiuri.map(\.nume), ["Obiceiul meu"])
+        XCTAssertTrue(profil.defaults.bool(forKey: InitializatorProfilDemo.cheiePreferinta))
+    }
+
+    func testProfilDemoGolitIntentionalNuEsteReumplut() throws {
+        let profil = ProfilLocalHabitQuest.auditDemo(id: "sprint04-empty-\(UUID().uuidString)")
+        defer { curata(profil) }
+        _ = EcranAcasa(esteDemo: true, profilLocal: profil)
+        let gestionar = GestionarObiceiuri(
+            depozit: StocareObiceiuriJSON(fisier: profil.fisierObiceiuri)
+        )
+        try gestionar.importaCopia(StareObiceiuri())
+
+        _ = EcranAcasa(esteDemo: true, profilLocal: profil)
+        let reloaded = GestionarObiceiuri(
+            depozit: StocareObiceiuriJSON(fisier: profil.fisierObiceiuri)
+        )
+        XCTAssertTrue(reloaded.stare.obiceiuri.isEmpty)
+        XCTAssertTrue(reloaded.stare.completari.isEmpty)
+        XCTAssertTrue(profil.defaults.bool(forKey: InitializatorProfilDemo.cheiePreferinta))
+    }
+
+    private func curata(_ profil: ProfilLocalHabitQuest) {
+        try? FileManager.default.removeItem(at: profil.fisierObiceiuri.deletingLastPathComponent())
+        let idAudit = String(profil.id.dropFirst("audit-".count))
+        UserDefaults.standard.removePersistentDomain(
+            forName: "com.alexpintilie.habitquest.visual-audit.\(idAudit)"
+        )
+    }
+}

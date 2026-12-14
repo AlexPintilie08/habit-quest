@@ -4,8 +4,6 @@ import SwiftUI
 struct EcranToday: View {
     let gestionar: GestionarObiceiuri
     let progresie: MotorProgresie
-    let esteDemo: Bool
-    let defaults: UserDefaults
 
     @Environment(\.culoriHabitQuest) private var culori
     @Environment(\.accessibilityReduceMotion) private var reduceMiscarea
@@ -16,15 +14,9 @@ struct EcranToday: View {
     @State private var nivelNouAtins: Int?
     @State private var dataSelectata = Calendar.autoupdatingCurrent.startOfDay(for: .now)
 
-    init(
-        gestionar: GestionarObiceiuri,
-        progresie: MotorProgresie,
-        profilLocal: ProfilLocalHabitQuest
-    ) {
+    init(gestionar: GestionarObiceiuri, progresie: MotorProgresie) {
         self.gestionar = gestionar
         self.progresie = progresie
-        esteDemo = profilLocal.esteDemo
-        defaults = profilLocal.defaults
     }
 
     var body: some View {
@@ -235,7 +227,6 @@ struct EcranToday: View {
             }
         }
         .alertaOperatie("Nu s-a putut salva", mesaj: $eroareAfisata)
-        .onAppear(perform: initializeazaProfilulDemo)
     }
 
     private func randObicei(
@@ -323,23 +314,6 @@ struct EcranToday: View {
     private func actualizeazaNivel(deLa nivelAnterior: Int) {
         guard progresie.raport.nivel > nivelAnterior else { return }
         animeaza { nivelNouAtins = progresie.raport.nivel }
-    }
-
-    private func initializeazaProfilulDemo() {
-        let cheie = InitializatorProfilDemo.cheiePreferinta
-        guard esteDemo, !defaults.bool(forKey: cheie), gestionar.poateModificaDatele else { return }
-
-        guard gestionar.stare.obiceiuri.isEmpty, gestionar.stare.completari.isEmpty else {
-            defaults.set(true, forKey: cheie)
-            return
-        }
-
-        do {
-            try gestionar.importaCopia(InitializatorProfilDemo.stareInitiala())
-            defaults.set(true, forKey: cheie)
-        } catch {
-            eroareAfisata = gestionar.mesajEroare ?? "Datele demonstrative nu au putut fi inițializate."
-        }
     }
 
     private func dataAfisata(_ data: Date) -> String {

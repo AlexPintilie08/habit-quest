@@ -174,14 +174,10 @@ private struct EcranAuditVizual: View {
         let gestionar = GestionarObiceiuri(
             depozit: StocareObiceiuriJSON(fisier: profilLocal.fisierObiceiuri)
         )
-        if gestionar.stare.obiceiuri.isEmpty && gestionar.stare.completari.isEmpty {
-            do {
-                try gestionar.importaCopia(InitializatorProfilDemo.stareInitiala())
-                profilLocal.defaults.set(true, forKey: InitializatorProfilDemo.cheiePreferinta)
-            } catch {
-                print("[HabitQuest Visual Audit] Nu s-a putut initializa profilul izolat: \(error)")
-            }
-        }
+        InitializatorProfilDemo.initializeazaDacaEsteNecesara(
+            profilLocal: profilLocal,
+            gestionar: gestionar
+        )
         _gestionar = State(initialValue: gestionar)
         _personaj = State(initialValue: StocarePersonaj.incarca(din: profilLocal.defaults))
     }

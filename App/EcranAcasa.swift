@@ -40,6 +40,10 @@ struct EcranAcasa: View {
         let gestionar = GestionarObiceiuri(
             depozit: StocareObiceiuriJSON(fisier: profilLocal.fisierObiceiuri)
         )
+        InitializatorProfilDemo.initializeazaDacaEsteNecesara(
+            profilLocal: profilLocal,
+            gestionar: gestionar
+        )
         _gestionarObiceiuri = State(initialValue: gestionar)
         _motorProgresie = State(initialValue: MotorProgresie(defaults: profilLocal.defaults))
         _personaj = State(initialValue: StocarePersonaj.incarca(din: profilLocal.defaults))
@@ -51,8 +55,7 @@ struct EcranAcasa: View {
             NavigationStack {
                 EcranToday(
                     gestionar: gestionarObiceiuri,
-                    progresie: motorProgresie,
-                    profilLocal: profilLocal
+                    progresie: motorProgresie
                 )
             }
             .tabItem {
