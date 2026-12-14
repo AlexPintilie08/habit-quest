@@ -7,12 +7,9 @@ struct PanouAspectPersonaj: View {
 
     @Binding private var personaj: Personaj
     @State private var ciorna: Personaj
-    @State private var categorie = CategoriaPersonalizare.corp
-    @State private var subtonPiele = SubtonPiele.neutru
+    @State private var categorie = CategoriaPersonalizare.par
     @State private var familiePar = FamilieCuloarePar.naturale
-    @State private var familieOchi = FamilieCuloareOchi.naturale
     @State private var familieEchipament = FamilieCuloareEchipament.metale
-    @State private var canalEchipament = CanalCuloareEchipament.primara
 
     let animatiePermisa: Bool
 
@@ -78,7 +75,7 @@ struct PanouAspectPersonaj: View {
     private var categorii: some View {
         ScrollView(.horizontal) {
             HStack(spacing: SpatiiHabitQuest.sectiune) {
-                ForEach(CategoriaPersonalizare.allCases) { optiune in
+                ForEach([CategoriaPersonalizare.par, .culoriEchipament]) { optiune in
                     Button {
                         categorie = optiune
                     } label: {
@@ -109,88 +106,12 @@ struct PanouAspectPersonaj: View {
     @ViewBuilder
     private var continutCategorie: some View {
         switch categorie {
-        case .corp:
-            continutCorp
-        case .piele:
-            continutPiele
-        case .fata:
-            continutIndisponibil(mesaj: "Opțiunile pentru față nu sunt disponibile momentan.")
         case .par:
             continutPar
-        case .ochi:
-            continutOchi
-        case .sprancene:
-            continutIndisponibil(mesaj: "Opțiunile pentru sprâncene nu sunt disponibile momentan.")
-        case .barba:
-            continutIndisponibil(mesaj: "Opțiunile pentru barbă nu sunt disponibile momentan.")
-        case .detalii:
-            continutIndisponibil(mesaj: "Detaliile suplimentare nu sunt disponibile momentan.")
         case .culoriEchipament:
             continutCuloriEchipament
-        }
-    }
-
-    private var continutCorp: some View {
-        VStack(alignment: .leading, spacing: SpatiiHabitQuest.sectiune) {
-            stare(
-                .pregatitaPentruViitor,
-                mesaj: "Aspectul și înălțimea se salvează, dar nu schimbă previzualizarea."
-            )
-
-            VStack(alignment: .leading, spacing: SpatiiHabitQuest.normal) {
-                Text("Prezentare")
-                    .font(TipografieHabitQuest.accent)
-
-                Picker("Prezentare", selection: $ciorna.gen) {
-                    Text("Băiat").tag(GenPersonaj.masculin)
-                    Text("Fată").tag(GenPersonaj.feminin)
-                }
-                .pickerStyle(.segmented)
-            }
-
-            LabeledContent("Tip de corp", value: "Ilustrația actuală")
-
-            VStack(alignment: .leading, spacing: SpatiiHabitQuest.compact) {
-                HStack {
-                    Text("Înălțime")
-                    Spacer()
-                    Text("\(Int(ciorna.trasaturi.inaltime * 100))%")
-                        .foregroundStyle(culori.textSecundar)
-                        .monospacedDigit()
-                }
-
-                Slider(value: $ciorna.trasaturi.inaltime, in: 0.85...1.15, step: 0.05)
-                    .accessibilityLabel("Înălțime")
-                    .accessibilityValue("\(Int(ciorna.trasaturi.inaltime * 100)) la sută")
-            }
-        }
-    }
-
-    private var continutPiele: some View {
-        VStack(alignment: .leading, spacing: SpatiiHabitQuest.sectiune) {
-            stare(
-                .pregatitaPentruViitor,
-                mesaj: "Nuanța aleasă se salvează, dar nu schimbă previzualizarea."
-            )
-
-            Picker("Subton", selection: $subtonPiele) {
-                ForEach(SubtonPiele.allCases) { subton in
-                    Text(subton.titlu).tag(subton)
-                }
-            }
-            .pickerStyle(.segmented)
-
-            Text("\(CatalogPersonalizare.culoriPiele(pentru: subtonPiele).count) nuanțe · \(subtonPiele.titlu)")
-                .font(TipografieHabitQuest.secundar.weight(.medium))
-
-            grila(
-                CatalogPersonalizare.culoriPiele(pentru: subtonPiele),
-                selectata: ciorna.trasaturi.nuantaPiele
-            ) { culoare in
-                ciorna.trasaturi.nuantaPiele = culoare
-            }
-
-            ColorPicker("Reglaj fin", selection: bindingPentruPiele, supportsOpacity: false)
+        default:
+            continutIndisponibil(mesaj: "Această personalizare nu este disponibilă în previzualizarea actuală.")
         }
     }
 
@@ -235,60 +156,12 @@ struct PanouAspectPersonaj: View {
         }
     }
 
-    private var continutOchi: some View {
-        VStack(alignment: .leading, spacing: SpatiiHabitQuest.sectiune) {
-            stare(
-                .pregatitaPentruViitor,
-                mesaj: "Culoarea se salvează, dar nu schimbă previzualizarea."
-            )
-
-            Text("Forma ochilor")
-                .font(TipografieHabitQuest.accent)
-
-            Text("Formele ochilor nu sunt disponibile încă.")
-                .foregroundStyle(culori.textSecundar)
-
-            Picker("Paleta", selection: $familieOchi) {
-                ForEach(FamilieCuloareOchi.allCases) { familie in
-                    Text(familie.titlu).tag(familie)
-                }
-            }
-            .pickerStyle(.segmented)
-
-            Text("\(CatalogPersonalizare.culoriOchi(pentru: familieOchi).count) culori · \(familieOchi.titlu)")
-                .font(TipografieHabitQuest.secundar.weight(.medium))
-
-            grila(
-                CatalogPersonalizare.culoriOchi(pentru: familieOchi),
-                selectata: culoareOchiSelectata
-            ) { culoare in
-                ciorna.trasaturi.culoareOchiPersonalizata = culoare
-            }
-
-            ColorPicker("Reglaj fin", selection: bindingPentruOchi, supportsOpacity: false)
-        }
-    }
-
     private var continutCuloriEchipament: some View {
         VStack(alignment: .leading, spacing: SpatiiHabitQuest.sectiune) {
             stare(
                 .functionala,
-                mesaj: "Culoarea principală schimbă nuanța lamei din previzualizare. Culorile secundară și accent nu schimbă încă aspectul."
+                mesaj: "Culoarea principală schimbă nuanța lamei din previzualizare."
             )
-
-            Picker("Canal", selection: $canalEchipament) {
-                ForEach(CanalCuloareEchipament.allCases) { canal in
-                    Text(canal.titlu).tag(canal)
-                }
-            }
-            .pickerStyle(.segmented)
-
-            if canalEchipament != .primara {
-                stare(
-                    .pregatitaPentruViitor,
-                    mesaj: "Culoarea aleasă se salvează, dar nu schimbă previzualizarea."
-                )
-            }
 
             Picker("Familie de culori", selection: $familieEchipament) {
                 ForEach(FamilieCuloareEchipament.allCases) { familie in
@@ -302,16 +175,14 @@ struct PanouAspectPersonaj: View {
 
             grila(
                 CatalogPersonalizare.culoriEchipament(pentru: familieEchipament),
-                selectata: culoareEchipamentSelectata
+                selectata: ciorna.paleta.primara
             ) { culoare in
-                seteazaCuloareEchipament(culoare)
+                ciorna.paleta.primara = culoare
+                ciorna.paleta.primaraActiva = true
             }
 
             ColorPicker("Reglaj fin", selection: bindingPentruEchipament, supportsOpacity: false)
 
-            Text("Aceeași paletă este folosită pentru toate piesele de echipament.")
-                .font(TipografieHabitQuest.detaliu)
-                .foregroundStyle(culori.textSecundar)
         }
     }
 
@@ -327,28 +198,6 @@ struct PanouAspectPersonaj: View {
         return nil
     }
 
-    private var culoareOchiSelectata: CodCuloare? {
-        ciorna.trasaturi.culoareOchiPersonalizata
-    }
-
-    private var culoareEchipamentSelectata: CodCuloare {
-        switch canalEchipament {
-        case .primara: ciorna.paleta.primara
-        case .secundara: ciorna.paleta.secundara
-        case .accent: ciorna.paleta.accent
-        }
-    }
-
-    private var bindingPentruPiele: Binding<Color> {
-        Binding(
-            get: {
-                ciorna.trasaturi.nuantaPiele?.culoareSwiftUI
-                    ?? CatalogPersonalizare.culoriPiele(pentru: subtonPiele)[8].culoare.culoareSwiftUI
-            },
-            set: { ciorna.trasaturi.nuantaPiele = CodCuloare(culoare: $0) }
-        )
-    }
-
     private var bindingPentruPar: Binding<Color> {
         Binding(
             get: {
@@ -359,35 +208,14 @@ struct PanouAspectPersonaj: View {
         )
     }
 
-    private var bindingPentruOchi: Binding<Color> {
-        Binding(
-            get: {
-                culoareOchiSelectata?.culoareSwiftUI
-                    ?? CatalogPersonalizare.culoriOchi(pentru: .naturale)[6].culoare.culoareSwiftUI
-            },
-            set: { ciorna.trasaturi.culoareOchiPersonalizata = CodCuloare(culoare: $0) }
-        )
-    }
-
     private var bindingPentruEchipament: Binding<Color> {
         Binding(
-            get: { culoareEchipamentSelectata.culoareSwiftUI },
-            set: { seteazaCuloareEchipament(CodCuloare(culoare: $0)) }
+            get: { ciorna.paleta.primara.culoareSwiftUI },
+            set: {
+                ciorna.paleta.primara = CodCuloare(culoare: $0)
+                ciorna.paleta.primaraActiva = true
+            }
         )
-    }
-
-    private func seteazaCuloareEchipament(_ culoare: CodCuloare) {
-        switch canalEchipament {
-        case .primara:
-            ciorna.paleta.primara = culoare
-            ciorna.paleta.primaraActiva = true
-        case .secundara:
-            ciorna.paleta.secundara = culoare
-            ciorna.paleta.secundaraActiva = true
-        case .accent:
-            ciorna.paleta.accent = culoare
-            ciorna.paleta.accentActiva = true
-        }
     }
 
     private func stare(_ stare: StarePersonalizare, mesaj: String) -> some View {
@@ -432,22 +260,6 @@ struct PanouAspectPersonaj: View {
                     laSelectie(optiune.culoare)
                 }
             }
-        }
-    }
-}
-
-private enum CanalCuloareEchipament: String, CaseIterable, Identifiable {
-    case primara
-    case secundara
-    case accent
-
-    var id: String { rawValue }
-
-    var titlu: String {
-        switch self {
-        case .primara: "Principală"
-        case .secundara: "Secundară"
-        case .accent: "Accent"
         }
     }
 }
